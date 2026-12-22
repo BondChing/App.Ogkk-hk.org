@@ -755,15 +755,18 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                             <h2 class="text-xl font-bold text-stone-800">
                                 <i class="fa-solid fa-calendar-week text-dojo-red mr-2"></i> 榮心館日曆
                             </h2>
-                            <p class="text-xs text-stone-500 mt-1">比賽／放假 · 來源：榮心館 Google 日曆（公開 ICS）· 快取 12 小時</p>
+                            <p class="text-xs text-stone-500 mt-1">比賽／放假 · 來源：榮心館 Google 日曆（即時同步）</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" id="emcPrevBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-700">
+                            <button type="button" id="emcPrevBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-700" aria-label="上個月">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
                             <button type="button" id="emcTodayBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-dojo-gold/50 bg-dojo-black text-dojo-gold hover:bg-stone-800">今日</button>
-                            <button type="button" id="emcNextBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-700">
+                            <button type="button" id="emcNextBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-700" aria-label="下個月">
                                 <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                            <button type="button" id="emcRefreshBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-stone-700" title="立即重新同步 Google 日曆">
+                                <i class="fa-solid fa-rotate mr-1"></i>更新
                             </button>
                             <span id="emcMonthLabel" class="ml-1 text-base md:text-lg font-bold text-stone-800 font-dojo-title tracking-wider min-w-[5.5rem] text-center">—</span>
                         </div>
@@ -3497,7 +3500,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
         (function () {
             var ICS_URL = '/api/eishinkan-cal.ics';
             var CACHE_KEY = 'eishinkan_cal_ics_v1';
-            var CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+            var CACHE_TTL_MS = 5 * 60 * 1000;
             var MAX_CHIPS = 3;
 
             var viewYear, viewMonth; // month 0-11
@@ -3800,49 +3803,69 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 } catch (e) {}
             }
 
-            function applyIcs(icsText, fromCache) {
+            function formatSyncTime(ts) {
+                var d = ts ? new Date(ts) : new Date();
+                var hh = String(d.getHours()).padStart(2, '0');
+                var mm = String(d.getMinutes()).padStart(2, '0');
+                return hh + ':' + mm;
+            }
+
+            function applyIcs(icsText, fromCache, fetchedAt) {
                 var all = parseEvents(icsText);
                 events = filterEventsToWindow(all);
                 loaded = true;
                 var b = windowBounds();
                 var rangeLabel = b.minY + '/' + (b.minM + 1) + '–' + b.maxY + '/' + (b.maxM + 1);
-                setStatus((fromCache ? '快取 · ' : '') + events.length + ' 項（' + rangeLabel + '）');
+                var prefix = fromCache ? '快取 ' + formatSyncTime(fetchedAt) + ' · ' : '已更新 ' + formatSyncTime(fetchedAt) + ' · ';
+                setStatus(prefix + events.length + ' 項（' + rangeLabel + '）');
                 clampViewToWindow();
                 renderMonth();
             }
 
+            function setRefreshSpin(active) {
+                var btn = document.getElementById('emcRefreshBtn');
+                if (!btn) return;
+                btn.disabled = !!active;
+                var icon = btn.querySelector('i');
+                if (icon) icon.classList.toggle('fa-spin', !!active);
+            }
+
             function fetchIcs(force) {
                 if (loading) return;
-                if (!force) {
+                // Show cached copy immediately while fetching fresh data in the background
+                if (!loaded) {
                     var cached = readCache();
-                    if (cached) {
-                        applyIcs(cached.ics, true);
-                        return;
-                    }
+                    if (cached) applyIcs(cached.ics, true, cached.fetchedAt);
                 }
                 loading = true;
-                setStatus('載入中…');
-                fetch(ICS_URL, { credentials: 'omit', cache: 'no-cache' })
+                setRefreshSpin(true);
+                setStatus(loaded ? '同步最新日曆中…' : '載入中…');
+                var url = force ? (ICS_URL + '?_=' + Date.now()) : ICS_URL;
+                fetch(url, { credentials: 'omit', cache: 'no-store' })
                     .then(function (r) {
                         if (!r.ok) throw new Error('HTTP ' + r.status);
                         return r.text();
                     })
                     .then(function (text) {
+                        var ts = Date.now();
                         writeCache(text);
-                        applyIcs(text, false);
+                        applyIcs(text, false, ts);
                     })
                     .catch(function (err) {
                         console.warn('[eishinkan-month-cal]', err);
                         var stale = null;
                         try { stale = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) {}
                         if (stale && stale.ics) {
-                            applyIcs(stale.ics, true);
-                            setStatus('離線快取 · ' + events.length + ' 項（代理失敗）');
+                            applyIcs(stale.ics, true, stale.fetchedAt);
+                            setStatus('離線快取 · ' + events.length + ' 項（暫無法連線）');
                         } else {
                             setStatus('無法載入日曆（需 /api 代理）');
                         }
                     })
-                    .finally(function () { loading = false; });
+                    .finally(function () {
+                        loading = false;
+                        setRefreshSpin(false);
+                    });
             }
 
             function bindUi() {
@@ -3851,6 +3874,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 var prev = document.getElementById('emcPrevBtn');
                 var next = document.getElementById('emcNextBtn');
                 var todayBtn = document.getElementById('emcTodayBtn');
+                var refreshBtn = document.getElementById('emcRefreshBtn');
                 var grid = document.getElementById('emcGrid');
                 if (prev) prev.addEventListener('click', function () {
                     var b = windowBounds();
@@ -3874,6 +3898,15 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                     viewMonth = n.getMonth();
                     clampViewToWindow();
                     renderMonth();
+                });
+                if (refreshBtn) refreshBtn.addEventListener('click', function () {
+                    fetchIcs(true);
+                });
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState === 'visible' && document.body.classList.contains('is-authenticated')) {
+                        var tab = document.getElementById('tab-eishinkancal');
+                        if (tab && !tab.classList.contains('hidden')) fetchIcs(true);
+                    }
                 });
                 if (grid) {
                     grid.addEventListener('click', function (e) {
@@ -3902,8 +3935,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 }
                 clampViewToWindow();
                 bindUi();
-                if (!loaded) fetchIcs(false);
-                else renderMonth();
+                fetchIcs(false);
             }
 
             window.eishinkanMonthCalEnsure = ensure;

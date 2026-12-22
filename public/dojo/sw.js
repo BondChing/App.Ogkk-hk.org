@@ -1,5 +1,5 @@
 // Service Worker for OGKK 榮心館道場錄 (/dojo/ scope)
-const CACHE_NAME = 'eishinkan-pwa-v2';
+const CACHE_NAME = 'eishinkan-pwa-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -14,10 +14,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Only handle same-origin GET requests so Firestore / external API calls are never intercepted
+  // Only handle same-origin GET requests and never cache /api/* proxy endpoints
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(event.request)
