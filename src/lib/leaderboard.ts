@@ -33,6 +33,7 @@ function docToEntry(id: string, data: Record<string, unknown>): BoardEntry | nul
     miss: Number(data.miss) || 0,
     maxCombo: Number(data.maxCombo) || 0,
     grade: (data.grade as BoardEntry['grade']) || 'D',
+    weekKey: data.weekKey ? String(data.weekKey) : undefined,
   }
 }
 
@@ -40,9 +41,17 @@ export function emptyBoards(): Boards {
   return { easy: [], normal: [], hard: [] }
 }
 
-/** Load top 5 per difficulty from shared Firestore (client-side filter; no composite index needed). */
-export async function loadBoards(): Promise<Boards> {
+function buildTopBoards(rows: BoardEntry[]): Boards {
   const boards = emptyBoards()
+  for (const difficulty of ['easy', 'normal', 'hard'] as Difficulty[]) {
+    boards[difficulty] = sortBoard(rows.filter((row) => row.difficulty === difficulty)).slice(0, TOP)
+  }
+  return boards
+}
+
+/** Load top 5 per difficulty (all-time + current week) from shared Firestore. */
+export async function loadBoardsWithWeekly(): Promise<{ boards: Boards; weeklyBoards: Boards; currentWeek: string }> {
+  const currentWeek = weekKey(Date.now())
   try {
     const snap = await getDocs(collection(getDb(), COLLECTION))
     const all: BoardEntry[] = []
@@ -50,18 +59,27 @@ export async function loadBoards(): Promise<Boards> {
       const entry = docToEntry(docSnap.id, docSnap.data() as Record<string, unknown>)
       if (entry) all.push(entry)
     })
-    for (const difficulty of ['easy', 'normal', 'hard'] as Difficulty[]) {
-      boards[difficulty] = sortBoard(all.filter((row) => row.difficulty === difficulty)).slice(0, TOP)
+    return {
+      boards: buildTopBoards(all),
+      weeklyBoards: buildTopBoards(all.filter((row) => row.weekKey === currentWeek)),
+      currentWeek,
     }
   } catch (err) {
     console.warn('loadBoards failed', err)
+    return { boards: emptyBoards(), weeklyBoards: emptyBoards(), currentWeek }
   }
+}
+
+/** Load top 5 per difficulty from shared Firestore (client-side filter; no composite index needed). */
+export async function loadBoards(): Promise<Boards> {
+  const { boards } = await loadBoardsWithWeekly()
   return boards
 }
 
 export function resultToEntry(result: GameResult): BoardEntry {
+  const createdAt = Date.now()
   return {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `${createdAt}-${Math.random().toString(36).slice(2, 8)}`,
     name: displayPlayerName(result.settings.displayName),
     score: result.score,
     difficulty: result.settings.difficulty,
@@ -69,12 +87,13 @@ export function resultToEntry(result: GameResult): BoardEntry {
     gender: result.settings.gender,
     isGuest: result.isGuest,
     memberId: result.memberId,
-    createdAt: Date.now(),
+    createdAt,
     perfect: result.perfect,
     good: result.good,
     miss: result.miss,
     maxCombo: result.maxCombo,
     grade: result.grade,
+    weekKey: weekKey(createdAt),
   }
 }
 
@@ -96,9 +115,13 @@ function fingerprint(result: GameResult): string {
 /** Submit to shared Firestore board so every device sees the same top 5. */
 export async function submitScore(result: GameResult): Promise<{
   boards: Boards
+  weeklyBoards: Boards
+  currentWeek: string
   entry: BoardEntry
   rank: number | null
   madeTop5: boolean
+  weeklyRank: number | null
+  madeWeeklyTop5: boolean
 }> {
   const entry = resultToEntry(result)
   const key = fingerprint(result)
@@ -120,7 +143,7 @@ export async function submitScore(result: GameResult): Promise<{
         miss: entry.miss,
         maxCombo: entry.maxCombo,
         grade: entry.grade,
-        weekKey: weekKey(entry.createdAt),
+        weekKey: entry.weekKey ?? weekKey(entry.createdAt),
         src: getSrc(),
       })
       entry.id = ref.id
@@ -130,22 +153,36 @@ export async function submitScore(result: GameResult): Promise<{
     }
   }
 
-  const boards = await loadBoards()
-  const ranked = boards[result.settings.difficulty]
-  let rankIdx = ranked.findIndex((row) => row.id === entry.id)
-  if (rankIdx < 0) {
-    rankIdx = ranked.findIndex(
-      (row) =>
-        row.name === entry.name &&
-        row.score === entry.score &&
-        Math.abs(row.createdAt - entry.createdAt) < 120_000,
-    )
+  const { boards, weeklyBoards, currentWeek } = await loadBoardsWithWeekly()
+  const matchIdx = (ranked: BoardEntry[]) => {
+    let idx = ranked.findIndex((row) => row.id === entry.id)
+    if (idx < 0) {
+      idx = ranked.findIndex(
+        (row) =>
+          row.name === entry.name &&
+          row.score === entry.score &&
+          Math.abs(row.createdAt - entry.createdAt) < 120_000,
+      )
+    }
+    return idx
   }
+
+  const ranked = boards[result.settings.difficulty]
+  const rankIdx = matchIdx(ranked)
   const madeTop5 = rankIdx >= 0
+
+  const weeklyRanked = weeklyBoards[result.settings.difficulty]
+  const weeklyIdx = matchIdx(weeklyRanked)
+  const madeWeeklyTop5 = weeklyIdx >= 0
+
   return {
     boards,
-    entry: madeTop5 ? ranked[rankIdx]! : entry,
+    weeklyBoards,
+    currentWeek,
+    entry: madeTop5 ? ranked[rankIdx]! : madeWeeklyTop5 ? weeklyRanked[weeklyIdx]! : entry,
     rank: madeTop5 ? rankIdx + 1 : null,
     madeTop5,
+    weeklyRank: madeWeeklyTop5 ? weeklyIdx + 1 : null,
+    madeWeeklyTop5,
   }
 }

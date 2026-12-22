@@ -55,6 +55,7 @@ export type BoardEntry = {
   miss: number
   maxCombo: number
   grade: Grade
+  weekKey?: string
 }
 
 export const DOJO_URL = '/dojo/'
