@@ -533,6 +533,104 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
         /* 訪客可見鎖定介面 */
         body.is-authenticated .guest-only { display: none !important; }
 
+                /* ===== 比賽／放假 月曆（auth-only preview） ===== */
+        #eishinkan-month-cal .emc-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 0;
+            border-top: 1px solid #e7e5e4;
+            border-left: 1px solid #e7e5e4;
+        }
+        #eishinkan-month-cal .emc-dow {
+            text-align: center;
+            font-size: 11px;
+            font-weight: 700;
+            color: #78716c;
+            padding: 6px 2px;
+            background: #fafaf9;
+            border-right: 1px solid #e7e5e4;
+            border-bottom: 1px solid #e7e5e4;
+        }
+        #eishinkan-month-cal .emc-cell {
+            min-height: 88px;
+            padding: 4px 3px 6px;
+            border-right: 1px solid #e7e5e4;
+            border-bottom: 1px solid #e7e5e4;
+            background: #fff;
+            cursor: pointer;
+            vertical-align: top;
+            transition: background 0.12s;
+        }
+        #eishinkan-month-cal .emc-cell:hover { background: #fafaf9; }
+        #eishinkan-month-cal .emc-cell.is-outside { background: #f5f5f4; color: #a8a29e; }
+        #eishinkan-month-cal .emc-cell.is-today .emc-daynum {
+            background: #111010;
+            color: #D4AF37;
+            border-radius: 999px;
+            width: 1.5rem;
+            height: 1.5rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #eishinkan-month-cal .emc-daynum {
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 2px;
+            display: inline-block;
+        }
+        .emc-chip {
+            display: block;
+            font-size: 10px;
+            line-height: 1.25;
+            padding: 1px 4px;
+            margin-top: 2px;
+            border-radius: 3px;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+        .emc-chip.comp {
+            background: linear-gradient(135deg, #6b21a8, #9333ea);
+            border: 1px solid #D4AF37;
+        }
+        .emc-chip.hol {
+            background: linear-gradient(135deg, #0f766e, #14b8a6);
+        }
+        .emc-chip.other {
+            background: #78716c;
+        }
+        #eishinkan-month-cal .emc-more {
+            font-size: 10px;
+            color: #78716c;
+            margin-top: 2px;
+            font-weight: 600;
+        }
+        #eishinkan-month-cal .emc-legend span {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            color: #57534e;
+            margin-right: 10px;
+        }
+        #eishinkan-month-cal .emc-dot {
+            width: 10px; height: 10px; border-radius: 2px; display: inline-block;
+        }
+        #eishinkan-month-cal .emc-dot.comp { background: #7e22ce; border: 1px solid #D4AF37; }
+        #eishinkan-month-cal .emc-dot.hol { background: #0d9488; }
+        #eishinkan-month-cal .emc-dot.other { background: #78716c; }
+        @media (max-width: 640px) {
+            #eishinkan-month-cal .emc-cell { min-height: 72px; padding: 3px 2px 4px; }
+            #eishinkan-month-cal .emc-chip { font-size: 9px; padding: 1px 3px; }
+        }
+
+
+        
+
         /* 四階金屬光澤徽章 */
         .badge-tier-none {
             background: #1e1e20;
@@ -612,6 +710,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 
                 <!-- 電腦版選單 -->
                 <nav class="hidden md:flex space-x-1.5">
+                    <button type="button" onclick="switchTab('eishinkancal')" id="nav-eishinkancal" class="nav-btn auth-only px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-calendar-week mr-1"></i> 榮心館日曆</button>
                     <button type="button" onclick="switchTab('calendar')" id="nav-calendar" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold bg-dojo-gold text-dojo-black transition"><i class="fa-solid fa-calendar-days mr-1"></i> 課表地點</button>
                     <button type="button" onclick="switchTab('dojokun')" id="nav-dojokun" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-scroll mr-1"></i> 道場訓</button>
                     <button type="button" onclick="switchTab('meibo')" id="nav-meibo" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-list-ol mr-1"></i> 門人名冊錄</button>
@@ -635,6 +734,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
 
             <!-- 手機版選單 -->
             <div class="flex md:hidden bg-stone-900 border-t border-stone-800 text-[11px]">
+                <button type="button" onclick="switchTab('eishinkancal')" id="m-nav-eishinkancal" class="auth-only flex-1 py-3 text-center text-stone-400">日曆</button>
                 <button type="button" onclick="switchTab('calendar')" id="m-nav-calendar" class="flex-1 py-3 text-center font-bold text-dojo-gold border-b-2 border-dojo-gold">課表地點</button>
                 <button type="button" onclick="switchTab('dojokun')" id="m-nav-dojokun" class="flex-1 py-3 text-center text-stone-400">道場訓</button>
                 <button type="button" onclick="switchTab('meibo')" id="m-nav-meibo" class="flex-1 py-3 text-center text-stone-400">名冊錄</button>
@@ -644,6 +744,42 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
         </header>
 
         <main class="max-w-7xl mx-auto px-4 mt-6">
+
+            <!-- ========================================================= -->
+            <!-- 分頁: 榮心館日曆 (僅已登入學員／教練可見) -->
+            <!-- ========================================================= -->
+            <section id="tab-eishinkancal" class="tab-content hidden">
+                <div id="eishinkan-month-cal" class="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-stone-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-stone-800">
+                                <i class="fa-solid fa-calendar-week text-dojo-red mr-2"></i> 榮心館日曆
+                            </h2>
+                            <p class="text-xs text-stone-500 mt-1">比賽／放假 · 來源：榮心館 Google 日曆（公開 ICS）· 快取 12 小時</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="emcPrevBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-700">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+                            <button type="button" id="emcTodayBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-dojo-gold/50 bg-dojo-black text-dojo-gold hover:bg-stone-800">今日</button>
+                            <button type="button" id="emcNextBtn" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-700">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                            <span id="emcMonthLabel" class="ml-1 text-base md:text-lg font-bold text-stone-800 font-dojo-title tracking-wider min-w-[5.5rem] text-center">—</span>
+                        </div>
+                    </div>
+                    <div class="emc-legend mb-3 flex flex-wrap gap-y-1">
+                        <span><i class="emc-dot comp"></i> 比賽</span>
+                        <span><i class="emc-dot hol"></i> 放假</span>
+                        <span><i class="emc-dot other"></i> 其他</span>
+                        <span id="emcStatus" class="text-stone-400"></span>
+                    </div>
+                    <div class="emc-grid" id="emcDowRow" aria-hidden="true">
+                        <div class="emc-dow">日</div><div class="emc-dow">一</div><div class="emc-dow">二</div><div class="emc-dow">三</div><div class="emc-dow">四</div><div class="emc-dow">五</div><div class="emc-dow">六</div>
+                    </div>
+                    <div class="emc-grid" id="emcGrid" role="grid" aria-label="榮心館日曆"></div>
+                </div>
+            </section>
 
             <!-- ========================================================= -->
             <!-- 分頁 1: 課表與訓練地點 (公開：所有人可見) -->
@@ -1149,7 +1285,17 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
     </div>
 
     <!-- MODAL: 登記 QR Code -->
-    <div id="modalQRCode" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50 p-4">
+    <!-- 比賽／放假 當日詳情 -->
+    <div id="modalEishinkanDay" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 relative border-t-8 border-dojo-gold max-h-[85vh] overflow-y-auto">
+            <button type="button" onclick="closeModal('modalEishinkanDay')" class="absolute top-4 right-4 text-stone-400 hover:text-stone-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <h3 id="emcDayModalTitle" class="text-lg font-bold text-stone-800 font-dojo-title pr-8">當日活動</h3>
+            <p class="text-xs text-stone-500 mt-1 mb-4">比賽／放假與其他日曆項目</p>
+            <div id="emcDayModalBody" class="space-y-3 text-sm"></div>
+        </div>
+    </div>
+
+        <div id="modalQRCode" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 relative text-center border-t-8 border-dojo-gold">
             <button type="button" onclick="closeModal('modalQRCode')" class="absolute top-4 right-4 text-stone-400 hover:text-stone-600"><i class="fa-solid fa-xmark text-xl"></i></button>
             <div class="w-11 h-11 bg-stone-900 text-dojo-gold rounded-full flex items-center justify-center text-xl mx-auto mb-2 border border-dojo-gold"><i class="fa-solid fa-qrcode"></i></div>
@@ -1749,6 +1895,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             renderAttendance();
             renderLocations();
             renderSchedules();
+            if (typeof eishinkanMonthCalOnAuthChange === 'function') eishinkanMonthCalOnAuthChange();
         }
 
         window.openLoginModal = function() {
@@ -2080,15 +2227,17 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             var activeNav = document.getElementById('nav-' + name);
             if (activeNav) { activeNav.classList.add('bg-dojo-gold', 'text-dojo-black'); activeNav.classList.remove('text-stone-300'); }
 
-            ['calendar', 'dojokun', 'meibo', 'members', 'attendance'].forEach(t => {
+            ['eishinkancal', 'calendar', 'dojokun', 'meibo', 'members', 'attendance'].forEach(t => {
                 var m = document.getElementById('m-nav-' + t);
                 if (m) {
-                    if (t === name) m.className = "flex-1 py-3 text-center font-bold text-dojo-gold border-b-2 border-dojo-gold";
-                    else m.className = "flex-1 py-3 text-center text-stone-400";
+                    var authExtra = (t === 'eishinkancal') ? 'auth-only ' : '';
+                    if (t === name) m.className = authExtra + "flex-1 py-3 text-center font-bold text-dojo-gold border-b-2 border-dojo-gold";
+                    else m.className = authExtra + "flex-1 py-3 text-center text-stone-400";
                 }
             });
 
             if (name === 'attendance') handleAttendanceDateChange();
+            if (name === 'eishinkancal' && typeof eishinkanMonthCalEnsure === 'function') eishinkanMonthCalEnsure();
         };
 
         function getRankWeight(rank, title, role) {
@@ -3344,7 +3493,434 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
         };
 
-        // 啟動雙軌持久化同步
+        /* ===== 榮心館 Google 日曆 ICS → 月格（純 JS，無外部庫） ===== */
+        (function () {
+            var ICS_URL = '/api/eishinkan-cal.ics';
+            var CACHE_KEY = 'eishinkan_cal_ics_v1';
+            var CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+            var MAX_CHIPS = 3;
+
+            var viewYear, viewMonth; // month 0-11
+            var events = [];
+            var loaded = false;
+            var loading = false;
+            var bound = false;
+            var WINDOW_MONTHS = 3; // 只顯示今日前後各 3 個月
+
+            function monthIndex(y, m) { return y * 12 + m; }
+            function windowBounds() {
+                var n = new Date();
+                var cy = n.getFullYear(), cm = n.getMonth();
+                var minI = monthIndex(cy, cm) - WINDOW_MONTHS;
+                var maxI = monthIndex(cy, cm) + WINDOW_MONTHS;
+                var minY = Math.floor(minI / 12), minM = ((minI % 12) + 12) % 12;
+                var maxY = Math.floor(maxI / 12), maxM = ((maxI % 12) + 12) % 12;
+                // inclusive calendar days in range months
+                var rangeStart = new Date(minY, minM, 1, 0, 0, 0, 0);
+                var rangeEnd = new Date(maxY, maxM + 1, 0, 23, 59, 59, 999);
+                return { minI: minI, maxI: maxI, minY: minY, minM: minM, maxY: maxY, maxM: maxM, rangeStart: rangeStart, rangeEnd: rangeEnd };
+            }
+            function clampViewToWindow() {
+                var b = windowBounds();
+                var i = monthIndex(viewYear, viewMonth);
+                if (i < b.minI) { viewYear = b.minY; viewMonth = b.minM; }
+                if (i > b.maxI) { viewYear = b.maxY; viewMonth = b.maxM; }
+            }
+            function updateNavButtons() {
+                var b = windowBounds();
+                var i = monthIndex(viewYear, viewMonth);
+                var prev = document.getElementById('emcPrevBtn');
+                var next = document.getElementById('emcNextBtn');
+                if (prev) {
+                    prev.disabled = i <= b.minI;
+                    prev.classList.toggle('opacity-40', i <= b.minI);
+                    prev.classList.toggle('pointer-events-none', i <= b.minI);
+                }
+                if (next) {
+                    next.disabled = i >= b.maxI;
+                    next.classList.toggle('opacity-40', i >= b.maxI);
+                    next.classList.toggle('pointer-events-none', i >= b.maxI);
+                }
+            }
+            function eventOverlapsWindow(ev, b) {
+                return ev.start <= b.rangeEnd && ev.end >= b.rangeStart;
+            }
+            function filterEventsToWindow(list) {
+                var b = windowBounds();
+                return list.filter(function (ev) { return eventOverlapsWindow(ev, b); });
+            }
+
+            function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+            function ymd(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
+            function todayYmdLocal() {
+                var n = new Date();
+                return ymd(n.getFullYear(), n.getMonth(), n.getDate());
+            }
+
+            function unfoldIcs(text) {
+                return String(text || '').replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '');
+            }
+
+            function parseIcsDate(raw, isDateValue) {
+                if (!raw) return null;
+                raw = raw.trim();
+                if (isDateValue || /^\d{8}$/.test(raw)) {
+                    var y = +raw.slice(0, 4), mo = +raw.slice(4, 6) - 1, d = +raw.slice(6, 8);
+                    return { allDay: true, date: new Date(y, mo, d, 0, 0, 0, 0), y: y, m: mo, d: d };
+                }
+                // 20260402T110000Z or 20260402T110000
+                var m = raw.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
+                if (!m) return null;
+                var dt;
+                if (m[7] === 'Z') {
+                    dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+                } else {
+                    dt = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+                }
+                return {
+                    allDay: false,
+                    date: dt,
+                    y: dt.getFullYear(),
+                    m: dt.getMonth(),
+                    d: dt.getDate()
+                };
+            }
+
+            function extractProp(block, name) {
+                var re = new RegExp('(?:^|\\n)' + name + '(?:;([^:\\n]*))?:([^\\n]*)');
+                var m = block.match(re);
+                if (!m) return { params: '', value: '' };
+                return { params: m[1] || '', value: (m[2] || '').replace(/\\,/g, ',').replace(/\\n/g, '\n').replace(/\\\\/g, '\\') };
+            }
+
+            function classifyEvent(summary, description) {
+                var t = ((summary || '') + ' ' + (description || '')).toLowerCase();
+                if (/放假|假期|holiday/.test(t)) return 'holiday';
+                if (/比賽|賽|competition|tournament|open/.test(t)) return 'competition';
+                return 'other';
+            }
+
+            function parseEvents(icsText) {
+                var text = unfoldIcs(icsText);
+                var parts = text.split(/BEGIN:VEVENT/);
+                var out = [];
+                for (var i = 1; i < parts.length; i++) {
+                    var block = parts[i].split(/END:VEVENT/)[0];
+                    var sum = extractProp(block, 'SUMMARY');
+                    var desc = extractProp(block, 'DESCRIPTION');
+                    var loc = extractProp(block, 'LOCATION');
+                    var ds = extractProp(block, 'DTSTART');
+                    var de = extractProp(block, 'DTEND');
+                    var startAllDay = /VALUE=DATE/i.test(ds.params) || /^\d{8}$/.test(ds.value);
+                    var endAllDay = /VALUE=DATE/i.test(de.params) || /^\d{8}$/.test(de.value);
+                    var start = parseIcsDate(ds.value, startAllDay);
+                    if (!start) continue;
+                    var end = parseIcsDate(de.value, endAllDay || startAllDay);
+                    // All-day DTEND is exclusive
+                    if (start.allDay) {
+                        if (!end) {
+                            end = { allDay: true, date: new Date(start.y, start.m, start.d + 1), y: start.y, m: start.m, d: start.d + 1 };
+                        }
+                    } else if (!end) {
+                        end = { allDay: false, date: new Date(start.date.getTime() + 60 * 60 * 1000) };
+                    }
+                    var kind = classifyEvent(sum.value, desc.value);
+                    out.push({
+                        summary: sum.value || '(無標題)',
+                        description: desc.value || '',
+                        location: loc.value || '',
+                        allDay: start.allDay,
+                        start: start.date,
+                        end: end.date,
+                        kind: kind
+                    });
+                }
+                return out;
+            }
+
+            function eachDayYmd(ev, cb) {
+                if (ev.allDay) {
+                    var cur = new Date(ev.start.getFullYear(), ev.start.getMonth(), ev.start.getDate());
+                    var endEx = new Date(ev.end.getFullYear(), ev.end.getMonth(), ev.end.getDate());
+                    while (cur < endEx) {
+                        cb(ymd(cur.getFullYear(), cur.getMonth(), cur.getDate()));
+                        cur.setDate(cur.getDate() + 1);
+                    }
+                } else {
+                    // Timed: include each local calendar day the event spans
+                    var a = new Date(ev.start.getFullYear(), ev.start.getMonth(), ev.start.getDate());
+                    var b = new Date(ev.end.getFullYear(), ev.end.getMonth(), ev.end.getDate());
+                    if (ev.end.getHours() === 0 && ev.end.getMinutes() === 0 && ev.end.getSeconds() === 0 && ev.end > ev.start) {
+                        b = new Date(b.getTime() - 86400000);
+                    }
+                    if (b < a) b = a;
+                    var c = new Date(a);
+                    while (c <= b) {
+                        cb(ymd(c.getFullYear(), c.getMonth(), c.getDate()));
+                        c.setDate(c.getDate() + 1);
+                    }
+                }
+            }
+
+            function eventsForDay(dayStr) {
+                var list = [];
+                for (var i = 0; i < events.length; i++) {
+                    var hit = false;
+                    eachDayYmd(events[i], function (d) { if (d === dayStr) hit = true; });
+                    if (hit) list.push(events[i]);
+                }
+                list.sort(function (a, b) {
+                    if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+                    return a.start - b.start;
+                });
+                return list;
+            }
+
+            function formatTimeRange(ev) {
+                if (ev.allDay) return '全日';
+                function hm(d) {
+                    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+                }
+                return hm(ev.start) + '–' + hm(ev.end);
+            }
+
+            function chipClass(kind) {
+                if (kind === 'competition') return 'comp';
+                if (kind === 'holiday') return 'hol';
+                return 'other';
+            }
+
+            function setStatus(msg) {
+                var el = document.getElementById('emcStatus');
+                if (el) el.textContent = msg || '';
+            }
+
+            function renderMonth() {
+                var label = document.getElementById('emcMonthLabel');
+                var grid = document.getElementById('emcGrid');
+                if (!label || !grid) return;
+                label.textContent = viewYear + '年' + (viewMonth + 1) + '月';
+
+                var first = new Date(viewYear, viewMonth, 1);
+                var startPad = first.getDay(); // Sun=0
+                var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+                var prevDays = new Date(viewYear, viewMonth, 0).getDate();
+                var today = todayYmdLocal();
+                var cells = [];
+                var total = Math.ceil((startPad + daysInMonth) / 7) * 7;
+
+                for (var i = 0; i < total; i++) {
+                    var dayNum, y, m, outside;
+                    if (i < startPad) {
+                        dayNum = prevDays - startPad + i + 1;
+                        y = viewMonth === 0 ? viewYear - 1 : viewYear;
+                        m = viewMonth === 0 ? 11 : viewMonth - 1;
+                        outside = true;
+                    } else if (i >= startPad + daysInMonth) {
+                        dayNum = i - (startPad + daysInMonth) + 1;
+                        y = viewMonth === 11 ? viewYear + 1 : viewYear;
+                        m = viewMonth === 11 ? 0 : viewMonth + 1;
+                        outside = true;
+                    } else {
+                        dayNum = i - startPad + 1;
+                        y = viewYear;
+                        m = viewMonth;
+                        outside = false;
+                    }
+                    var key = ymd(y, m, dayNum);
+                    var dayEvents = eventsForDay(key);
+                    var chips = '';
+                    var show = dayEvents.slice(0, MAX_CHIPS);
+                    for (var j = 0; j < show.length; j++) {
+                        var ev = show[j];
+                        chips += '<span class="emc-chip ' + chipClass(ev.kind) + '" title="' + escapeAttr(ev.summary) + '">' + escapeHtml(ev.summary) + '</span>';
+                    }
+                    if (dayEvents.length > MAX_CHIPS) {
+                        chips += '<div class="emc-more">+' + (dayEvents.length - MAX_CHIPS) + ' 更多</div>';
+                    }
+                    var cls = 'emc-cell' + (outside ? ' is-outside' : '') + (key === today ? ' is-today' : '');
+                    cells.push(
+                        '<div class="' + cls + '" data-day="' + key + '" role="gridcell" tabindex="0">' +
+                        '<div class="emc-daynum">' + dayNum + '</div>' + chips + '</div>'
+                    );
+                }
+                grid.innerHTML = cells.join('');
+                updateNavButtons();
+            }
+
+            function escapeHtml(s) {
+                return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+            function escapeAttr(s) {
+                return escapeHtml(s).replace(/'/g, '&#39;');
+            }
+
+            function openDayModal(dayStr) {
+                var title = document.getElementById('emcDayModalTitle');
+                var body = document.getElementById('emcDayModalBody');
+                var modal = document.getElementById('modalEishinkanDay');
+                if (!title || !body || !modal) return;
+                var parts = dayStr.split('-');
+                title.textContent = (+parts[0]) + '年' + (+parts[1]) + '月' + (+parts[2]) + '日';
+                var list = eventsForDay(dayStr);
+                if (list.length === 0) {
+                    body.innerHTML = '<p class="text-stone-500 text-sm">當日沒有日曆項目。</p>';
+                } else {
+                    body.innerHTML = list.map(function (ev) {
+                        var badge = ev.kind === 'competition' ? '比賽' : (ev.kind === 'holiday' ? '放假' : '其他');
+                        var badgeCls = chipClass(ev.kind);
+                        return '<div class="border border-stone-200 rounded-xl p-3 bg-stone-50">' +
+                            '<div class="flex items-start justify-between gap-2">' +
+                            '<div class="font-bold text-stone-800 text-sm">' + escapeHtml(ev.summary) + '</div>' +
+                            '<span class="emc-chip ' + badgeCls + '" style="flex-shrink:0">' + badge + '</span></div>' +
+                            '<div class="text-xs text-stone-600 mt-1"><i class="fa-regular fa-clock mr-1"></i>' + escapeHtml(formatTimeRange(ev)) + '</div>' +
+                            (ev.location ? '<div class="text-xs text-stone-600 mt-1"><i class="fa-solid fa-location-dot mr-1"></i>' + escapeHtml(ev.location) + '</div>' : '') +
+                            (ev.description ? '<div class="text-xs text-stone-500 mt-2 whitespace-pre-wrap">' + escapeHtml(ev.description) + '</div>' : '') +
+                            '</div>';
+                    }).join('');
+                }
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            function readCache() {
+                try {
+                    var raw = localStorage.getItem(CACHE_KEY);
+                    if (!raw) return null;
+                    var obj = JSON.parse(raw);
+                    if (!obj || !obj.fetchedAt || !obj.ics) return null;
+                    if (Date.now() - obj.fetchedAt > CACHE_TTL_MS) return null;
+                    return obj;
+                } catch (e) { return null; }
+            }
+
+            function writeCache(ics) {
+                try {
+                    localStorage.setItem(CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), ics: ics }));
+                } catch (e) {}
+            }
+
+            function applyIcs(icsText, fromCache) {
+                var all = parseEvents(icsText);
+                events = filterEventsToWindow(all);
+                loaded = true;
+                var b = windowBounds();
+                var rangeLabel = b.minY + '/' + (b.minM + 1) + '–' + b.maxY + '/' + (b.maxM + 1);
+                setStatus((fromCache ? '快取 · ' : '') + events.length + ' 項（' + rangeLabel + '）');
+                clampViewToWindow();
+                renderMonth();
+            }
+
+            function fetchIcs(force) {
+                if (loading) return;
+                if (!force) {
+                    var cached = readCache();
+                    if (cached) {
+                        applyIcs(cached.ics, true);
+                        return;
+                    }
+                }
+                loading = true;
+                setStatus('載入中…');
+                fetch(ICS_URL, { credentials: 'omit', cache: 'no-cache' })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.text();
+                    })
+                    .then(function (text) {
+                        writeCache(text);
+                        applyIcs(text, false);
+                    })
+                    .catch(function (err) {
+                        console.warn('[eishinkan-month-cal]', err);
+                        var stale = null;
+                        try { stale = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) {}
+                        if (stale && stale.ics) {
+                            applyIcs(stale.ics, true);
+                            setStatus('離線快取 · ' + events.length + ' 項（代理失敗）');
+                        } else {
+                            setStatus('無法載入日曆（需 /api 代理）');
+                        }
+                    })
+                    .finally(function () { loading = false; });
+            }
+
+            function bindUi() {
+                if (bound) return;
+                bound = true;
+                var prev = document.getElementById('emcPrevBtn');
+                var next = document.getElementById('emcNextBtn');
+                var todayBtn = document.getElementById('emcTodayBtn');
+                var grid = document.getElementById('emcGrid');
+                if (prev) prev.addEventListener('click', function () {
+                    var b = windowBounds();
+                    if (monthIndex(viewYear, viewMonth) <= b.minI) return;
+                    viewMonth--;
+                    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+                    clampViewToWindow();
+                    renderMonth();
+                });
+                if (next) next.addEventListener('click', function () {
+                    var b = windowBounds();
+                    if (monthIndex(viewYear, viewMonth) >= b.maxI) return;
+                    viewMonth++;
+                    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+                    clampViewToWindow();
+                    renderMonth();
+                });
+                if (todayBtn) todayBtn.addEventListener('click', function () {
+                    var n = new Date();
+                    viewYear = n.getFullYear();
+                    viewMonth = n.getMonth();
+                    clampViewToWindow();
+                    renderMonth();
+                });
+                if (grid) {
+                    grid.addEventListener('click', function (e) {
+                        var cell = e.target.closest('.emc-cell');
+                        if (cell && cell.getAttribute('data-day')) openDayModal(cell.getAttribute('data-day'));
+                    });
+                    grid.addEventListener('keydown', function (e) {
+                        if (e.key !== 'Enter' && e.key !== ' ') return;
+                        var cell = e.target.closest('.emc-cell');
+                        if (cell && cell.getAttribute('data-day')) {
+                            e.preventDefault();
+                            openDayModal(cell.getAttribute('data-day'));
+                        }
+                    });
+                }
+            }
+
+            function ensure() {
+                var root = document.getElementById('eishinkan-month-cal');
+                if (!root) return;
+                if (!document.body.classList.contains('is-authenticated')) return;
+                if (viewYear == null) {
+                    var n = new Date();
+                    viewYear = n.getFullYear();
+                    viewMonth = n.getMonth();
+                }
+                clampViewToWindow();
+                bindUi();
+                if (!loaded) fetchIcs(false);
+                else renderMonth();
+            }
+
+            window.eishinkanMonthCalEnsure = ensure;
+            window.eishinkanMonthCalOnAuthChange = function () {
+                if (document.body.classList.contains('is-authenticated')) ensure();
+            };
+
+            // Init after role UI may have run
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function () { setTimeout(ensure, 0); });
+            } else {
+                setTimeout(ensure, 0);
+            }
+        })();
+
+
+                // 啟動雙軌持久化同步
         initSync();
     </script>
 </body>

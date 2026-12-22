@@ -30,6 +30,11 @@
     Cache-Control = "public, max-age=3600"
 
 [[redirects]]
+  from = "/api/eishinkan-cal.ics"
+  to = "https://calendar.google.com/calendar/ical/12370ad6e281769d6fbc3297f89c226698c08c2b182b1394a2d67f97801638ac%40group.calendar.google.com/public/basic.ics"
+  status = 200
+
+[[redirects]]
   from = "/eishinkan.apk"
   to = "/eishinkan.apk"
   status = 200
