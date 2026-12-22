@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role="img" aria-label="榮心館開屏">
+  <defs>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFBF2"/>
+      <stop offset="1" stop-color="#F4EBD6"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8C96A"/>
+      <stop offset="0.45" stop-color="#C6A03A"/>
+      <stop offset="1" stop-color="#9A7818"/>
+    </linearGradient>
+    <linearGradient id="rightBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F7F9FD"/>
+      <stop offset="1" stop-color="#E8EEF8"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1080" height="1920" fill="url(#cream)"/>
+
+  <!-- Title -->
+  <text x="540" y="168" text-anchor="middle" font-family="'Noto Serif TC','Songti TC',serif" font-size="72" font-weight="700" fill="#C6A03A" letter-spacing="10">榮心館</text>
+  <text x="540" y="218" text-anchor="middle" font-family="'Noto Sans TC',sans-serif" font-size="22" font-weight="500" fill="#C6A03A" letter-spacing="4">OGKK · 道場錄 App</text>
+
+  <!-- Left card: 道場錄  (0,525) 540x1028 -->
+  <g>
+    <rect x="36" y="540" width="492" height="998" rx="8" fill="#FBF6EC" stroke="#E8DDBF" stroke-width="1"/>
+    <rect x="36" y="540" width="492" height="56" fill="#141414"/>
+    <text x="282" y="577" text-anchor="middle" font-family="'Noto Sans TC',sans-serif" font-size="22" font-weight="500" fill="#F7F1E3" letter-spacing="8">道場錄</text>
+
+    <!-- OGKK mark -->
+    <g transform="translate(282 980)">
+      <circle r="148" fill="none" stroke="#C6A03A" stroke-width="10"/>
+      <circle r="118" fill="#C6A03A"/>
+      <circle r="92" fill="#FBF6EC"/>
+      <rect x="-118" y="-16" width="236" height="32" fill="#141414"/>
+      <text y="14" text-anchor="middle" font-family="'Noto Serif TC',serif" font-size="42" font-weight="700" fill="#141414">中</text>
+      <path d="M-118,-16 A118,118 0 0,1 118,-16 L92,-16 A92,92 0 0,0 -92,-16 Z" fill="#C6A03A"/>
+      <circle cx="0" cy="0" r="148" fill="none"/>
+      <text font-family="'Noto Sans TC',sans-serif" font-size="22" font-weight="600" fill="#141414" letter-spacing="2">
+        <textPath href="#ogkkRing" startOffset="18%">沖繩剛柔流空手道協會</textPath>
+      </text>
+    </g>
+
+    <text x="282" y="1418" text-anchor="middle" font-family="'Noto Serif TC',serif" font-size="40" font-weight="600" fill="#1A1A1A">道場錄</text>
+    <text x="282" y="1462" text-anchor="middle" font-family="'Noto Sans TC',sans-serif" font-size="18" font-weight="500" fill="#8A7A4A" letter-spacing="6">DOJOLOG</text>
+  </g>
+
+  <!-- Right card: 30秒小修煉  (540,525) 540x1028 -->
+  <g>
+    <rect x="552" y="540" width="492" height="998" rx="8" fill="url(#rightBg)" stroke="#D5DCEC" stroke-width="1"/>
+    <rect x="552" y="540" width="492" height="56" fill="#1C2B6B"/>
+    <text x="798" y="577" text-anchor="middle" font-family="'Noto Sans TC',sans-serif" font-size="22" font-weight="500" fill="#F7F1E3" letter-spacing="8">小修煉</text>
+
+    <!-- JKF-style fist mark -->
+    <g transform="translate(798 980)">
+      <rect x="-132" y="-168" width="264" height="336" rx="132" fill="#1C2B6B"/>
+      <rect x="-118" y="-154" width="236" height="308" rx="118" fill="#F7F9FD"/>
+      <!-- fist -->
+      <g transform="translate(0 -18)">
+        <ellipse cx="0" cy="22" rx="72" ry="78" fill="#fff" stroke="#1C2B6B" stroke-width="8"/>
+        <rect x="-70" y="-8" width="140" height="70" rx="28" fill="#fff" stroke="#1C2B6B" stroke-width="8"/>
+        <rect x="-78" y="-70" width="36" height="78" rx="16" fill="#fff" stroke="#1C2B6B" stroke-width="7"/>
+        <rect x="-36" y="-86" width="36" height="90" rx="16" fill="#fff" stroke="#1C2B6B" stroke-width="7"/>
+        <rect x="6" y="-82" width="36" height="86" rx="16" fill="#fff" stroke="#1C2B6B" stroke-width="7"/>
+        <rect x="46" y="-62" width="32" height="70" rx="14" fill="#fff" stroke="#1C2B6B" stroke-width="7"/>
+        <path d="M-48 48 C-20 78, 28 78, 52 42" fill="none" stroke="#1C2B6B" stroke-width="6" stroke-linecap="round"/>
+      </g>
+      <text y="118" text-anchor="middle" font-family="'Noto Sans TC',sans-serif" font-size="28" font-weight="800" fill="#1C2B6B" letter-spacing="4">JKF</text>
+      <rect x="-78" y="132" width="156" height="36" rx="4" fill="#E8C96A"/>
+      <text y="158" text-anchor="middle" font-family="'Noto Serif TC',serif" font-size="22" font-weight="700" fill="#1C2B6B">剛柔会</text>
+    </g>
+
+    <text x="798" y="1418" text-anchor="middle" font-family="'Noto Serif TC',serif" font-size="36" font-weight="600" fill="#1A1A1A">30秒小修煉</text>
+    <text x="798" y="1462" text-anchor="middle" font-family="'Noto Sans TC',sans-serif" font-size="16" font-weight="500" fill="#5A6A90" letter-spacing="3">30-SECOND DRILL</text>
+  </g>
+
+  <!-- Footer -->
+  <line x1="90" y1="1638" x2="430" y2="1638" stroke="#C6A03A" stroke-width="1.5"/>
+  <line x1="650" y1="1638" x2="990" y2="1638" stroke="#C6A03A" stroke-width="1.5"/>
+  <text x="540" y="1646" text-anchor="middle" font-family="'Noto Serif TC',serif" font-size="22" fill="#C6A03A">點選進入</text>
+  <text x="90" y="1788" font-family="'Noto Serif TC',serif" font-size="22" fill="#C6A03A">榮心館</text>
+  <text x="990" y="1788" text-anchor="end" font-family="'Noto Sans TC',sans-serif" font-size="16" font-weight="500" fill="#C6A03A" letter-spacing="3">EISHINKAN</text>
+</svg>

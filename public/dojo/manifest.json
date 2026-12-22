@@ -1,0 +1,26 @@
+{
+  "id": "/dojo/?source=pwa",
+  "name": "OGKK 榮心館道場錄",
+  "short_name": "榮心館",
+  "description": "沖繩剛柔流空手道協會 榮心館道場門人錄與修練管理系統",
+  "start_url": "/dojo/",
+  "scope": "/dojo/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "dir": "ltr",
+  "lang": "zh-HK",
+  "categories": [
+    "fitness",
+    "sports"
+  ],
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

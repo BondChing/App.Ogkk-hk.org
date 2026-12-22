@@ -1,0 +1,476 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model & Phase 1 Transitional Security Notice
+    // ===============================================================
+    //
+    // Project: dojo-app-816e4 (OGKK 榮心館 / EiShinKan)
+    // Database: (default) (Firestore Native)
+    //
+    // TRANSITIONAL PHASE 1 NOTICE:
+    // Neither /dojo/index.html nor the React rhythm-drill app currently
+    // integrates Firebase Authentication (firebase.auth()). These Phase 1
+    // rules are intentionally NON-BREAKING so live students and coaches
+    // on https://app.ogkk-hk.org are not locked out while Phase 2 Auth
+    // migration is prepared.
+    //
+    // Security improvements applied immediately in Phase 1:
+    //   - Replaces wide-open `match /{document=**} { allow read, write: if true; }`
+    //     with default-deny (`if false`) on all unknown collections.
+    //   - Locks `rhythmPlays` to create-only (no client read/update/delete).
+    //   - Locks `rhythmScores` to public read + create-only (no update/delete).
+    //   - Enforces strict field allowlists (`hasOnly`), types, enums, and
+    //     string/list/map size bounds on ALL collections to block schema
+    //     pollution, type juggling, and DoS/payload-bombing attacks.
+    //
+    // REMAINING PHASE 1 RISKS (MUST FIX IN PHASE 2):
+    //   1. `members` still contains PII (`phone`, `dob`, `emergency`,
+    //      `fedId`, `pin`) and is publicly readable/writable without
+    //      Firebase Auth. `pin` is currently stored in plaintext in the doc.
+    //   2. `schedules`, `locations`, `attendance`, and `achievements` are
+    //      writable/deletable without coach authentication.
+    //   3. Role/rank/title/status fields on `members` can be modified by
+    //      any client until server-verified identity is introduced.
+    //   4. Phase 2 migration plan:
+    //      - Enable Firebase Auth (Google Sign-In / email-password / custom tokens).
+    //      - Assign `{ coach: true }` custom claims via Admin SDK for coaches.
+    //      - Split `members` into `members_public` (name, romaName, rank,
+    //        title, role, status, badges, prefDays, prefLocations) and
+    //        `members_private` (dob, phone, emergency, fedId, authUid;
+    //        remove plaintext `pin` entirely).
+    //      - Gate writes on `schedules`/`locations`/`attendance` to `isCoach()`,
+    //        and `members_private`/`achievements` to owner or `isCoach()`.
+    //      - Uncomment and enforce `isAuthenticated()` / `isCoach()` checks below.
+    //
+    // Collection: rhythmPlays
+    // Document ID: auto-generated (addDoc)
+    // Access: create-only (immutable, no client read/update/delete)
+    // Fields:
+    //   - src: string (required) - 'taipo' | 'tst' | 'direct'
+    //   - difficulty: string (required) - 'easy' | 'normal' | 'hard'
+    //   - createdAt: int (required) - Unix ms timestamp (request.time - 7d .. + 1d)
+    //   - weekKey: string (required) - format YYYY-W## (20xx-W01..W54)
+    //
+    // Collection: rhythmScores
+    // Document ID: auto-generated (addDoc)
+    // Access: public read, create-only (immutable, no update/delete)
+    // Fields:
+    //   - name: string (required, 1..40 chars) - display name (app caps to 12 chars)
+    //   - score: int (required, 0..100000)
+    //   - difficulty: string (required) - 'easy' | 'normal' | 'hard'
+    //   - belt: string (required) - 'white'|'yellow'|'orange'|'green'|'blue'|'brown'|'black'
+    //   - gender: string (required) - 'male' | 'female'
+    //   - isGuest: bool (required) - non-guests must have non-null memberId
+    //   - memberId: string (1..64 chars) | null (required)
+    //   - createdAt: int (required) - Unix ms timestamp (request.time - 7d .. + 1d)
+    //   - perfect: int (required, 0..5000)
+    //   - good: int (required, 0..5000)
+    //   - miss: int (required, 0..5000)
+    //   - maxCombo: int (required, 0..5000, <= perfect + good)
+    //   - grade: string (required) - 'S' | 'A' | 'B' | 'C' | 'D'
+    //   - weekKey: string (required) - format YYYY-W## (20xx-W01..W54)
+    //   - src: string (required) - 'taipo' | 'tst' | 'direct'
+    //
+    // Collection: members (Phase 1 transitional)
+    // Document ID: e.g. 'm1', 'm_<timestamp>'
+    // Fields:
+    //   - id: string (required on create, 1..64 chars, matches docId, immutable)
+    //   - name: string (required, 1..100 chars)
+    //   - romaName: string (0..150 chars) | null (optional)
+    //   - rank: string (0..30 chars) | null (optional) - e.g. '白帶'..'黑帶'
+    //   - title: string (0..40 chars) | null (optional) - e.g. '10級', '五段'
+    //   - role: string (0..30 chars) | null (optional) - e.g. '學員'..'館長'
+    //   - joinDate: string (0..40 chars) | null (optional)
+    //   - dob: string (0..40 chars) | null (optional)
+    //   - gender: string (0..20 chars) | null (optional) - e.g. '男' | '女'
+    //   - fedId: string (0..64 chars) | null (optional)
+    //   - pin: string (0..64 chars) | null (optional) [Phase 2: remove plaintext PIN]
+    //   - phone: string (0..40 chars) | null (optional)
+    //   - emergency: string (0..150 chars) | null (optional)
+    //   - experience: string (0..500 chars) | null (optional)
+    //   - status: string | null (optional) - 'active' | 'pending'
+    //   - photo: string (0..250000 chars) | null (optional) - data:image/* or https:// URL
+    //   - prefDays: list<string> (optional, max 7, items in weekday enum)
+    //   - prefLocations: list<string> (optional, max 20, first & last spot-checked)
+    //   - prefLocation: string (0..500 chars) | null (optional, joined legacy string)
+    //   - badges: map<string, string> (optional, max 27 catalog IDs, values in tier enum)
+    //   - createdAt: string (0..64 chars) | timestamp | null (optional, immutable on update)
+    //   - updatedAt: string (0..64 chars) | timestamp | null (optional)
+    //   - approvedAt: string (0..64 chars) | timestamp | null (optional)
+    //
+    // Collection: schedules (Phase 1 transitional)
+    // Document ID: e.g. 's1', 's_<timestamp>'
+    // Fields:
+    //   - id: string (required on create, 1..64 chars, matches docId, immutable)
+    //   - day: string (required) - '星期一'..'星期日'
+    //   - time: string (required, 1..40 chars)
+    //   - type: string (required, 1..100 chars)
+    //   - location: string (required, 1..100 chars)
+    //   - coach: string (0..100 chars) | null (optional)
+    //
+    // Collection: locations (Phase 1 transitional)
+    // Document ID: e.g. 'loc1', 'loc_<timestamp>'
+    // Fields:
+    //   - id: string (required on create, 1..64 chars, matches docId, immutable)
+    //   - name: string (required, 1..100 chars)
+    //   - address: string (required, 1..300 chars)
+    //   - desc: string (0..200 chars) | null (optional) - coach / description
+    //
+    // Collection: attendance (Phase 1 transitional)
+    // Document ID: date string 'YYYY-MM-DD'
+    // Fields:
+    //   - id: string (required on create, 1..40 chars, matches docId, immutable)
+    //   - date: string (required, immutable) - format YYYY-MM-DD (20xx)
+    //   - records: list<map> (required, max 500 items; CEL cannot iterate all items,
+    //              so element shape is spot-checked on records[0] and records[size-1])
+    //
+    // Collection: achievements (Phase 1 transitional)
+    // Document ID: e.g. 'a1', 'a_<timestamp>'
+    // Fields:
+    //   - id: string (required on create, 1..64 chars, matches docId, immutable)
+    //   - memberId: string (required, 1..64 chars, immutable on update;
+    //               Phase 2: add exists() check after cleaning 3 orphan legacy docs)
+    //   - type: string (required) - '獎項' | '里程碑' | '晉級' | '委任'
+    //   - title: string (required, 1..200 chars)
+    //   - date: string (required) - format YYYY-MM-DD
+    //   - notes: string (0..2000 chars) | null (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Phase 2 Auth Helpers (enable once Firebase Auth is integrated):
+    // function isAuthenticated() {
+    //   return request.auth != null;
+    // }
+    // function isCoach() {
+    //   return isAuthenticated() && request.auth.token.coach == true;
+    // }
+    // function isOwner(userId) {
+    //   return isAuthenticated() && request.auth.uid == userId;
+    // }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function isStringWithLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalStringOrNull(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             isStringWithLength(data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalTimeOrNull(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             data[field] is timestamp ||
+             isStringWithLength(data[field], 0, 64);
+    }
+
+    function isIdUnchanged(docId) {
+      return (!('id' in request.resource.data) || request.resource.data.id == docId) &&
+             (!('id' in resource.data) || request.resource.data.get('id', null) == resource.data.id);
+    }
+
+    function isValidEpochMs(val) {
+      // Allow up to 7 days offline/past skew and 1 day forward clock skew relative to request.time
+      return val is int &&
+             val >= request.time.toMillis() - 604800000 &&
+             val <= request.time.toMillis() + 86400000;
+    }
+
+    function isValidWeekKey(val) {
+      return val is string &&
+             val.size() >= 7 &&
+             val.size() <= 10 &&
+             val.matches('^(20\\d{2})-W(0[1-9]|[1-4]\\d|5[0-4])$');
+    }
+
+    function isValidIsoDate(val) {
+      return val is string &&
+             val.size() == 10 &&
+             val.matches('^(20\\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+    }
+
+    function isValidWeekday(val) {
+      return val in ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+    }
+
+    function isValidSrc(val) {
+      return val in ['taipo', 'tst', 'direct'];
+    }
+
+    function isValidDifficulty(val) {
+      return val in ['easy', 'normal', 'hard'];
+    }
+
+    function isValidPhotoOrNull(data) {
+      // Live max photo size observed: 44,751 chars; cap at 250,000 (>5x headroom, blocks 1MB bloat).
+      // Reject http:// to avoid mixed-content/insecure URLs.
+      return !('photo' in data) ||
+             data.photo == null ||
+             (data.photo is string &&
+              data.photo.size() <= 250000 &&
+              (data.photo.size() == 0 ||
+               (data.photo.size() >= 11 && data.photo[0:11] == 'data:image/') ||
+               (data.photo.size() >= 8 && data.photo[0:8] == 'https://')));
+    }
+
+    function isValidAttendanceRecord(rec) {
+      let recordFields = ['memberId', 'status', 'attitude', 'notes'];
+      return rec is map &&
+             rec.keys().hasOnly(recordFields) &&
+             rec.keys().hasAll(['memberId', 'status', 'attitude']) &&
+             isStringWithLength(rec.memberId, 1, 64) &&
+             rec.status in ['出席', '請假', '缺席'] &&
+             rec.attitude in ['極佳', '良好', '尚可', '需努力'] &&
+             isValidOptionalStringOrNull(rec, 'notes', 0, 500);
+    }
+
+    // ===============================================================
+    // Domain Validators (called on both create and update)
+    // ===============================================================
+
+    function isValidRhythmPlay(data) {
+      let allowed = ['src', 'difficulty', 'createdAt', 'weekKey'];
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, allowed) &&
+             isValidSrc(data.src) &&
+             isValidDifficulty(data.difficulty) &&
+             isValidEpochMs(data.createdAt) &&
+             isValidWeekKey(data.weekKey);
+    }
+
+    function isValidRhythmScore(data) {
+      let allowed = [
+        'name', 'score', 'difficulty', 'belt', 'gender',
+        'isGuest', 'memberId', 'createdAt',
+        'perfect', 'good', 'miss', 'maxCombo',
+        'grade', 'weekKey', 'src'
+      ];
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, allowed) &&
+             isStringWithLength(data.name, 1, 40) &&
+             data.score is int && data.score >= 0 && data.score <= 100000 &&
+             isValidDifficulty(data.difficulty) &&
+             data.belt in ['white', 'yellow', 'orange', 'green', 'blue', 'brown', 'black'] &&
+             data.gender in ['male', 'female'] &&
+             data.isGuest is bool &&
+             (data.memberId == null || isStringWithLength(data.memberId, 1, 64)) &&
+             (data.isGuest || data.memberId != null) &&
+             isValidEpochMs(data.createdAt) &&
+             data.perfect is int && data.perfect >= 0 && data.perfect <= 5000 &&
+             data.good is int && data.good >= 0 && data.good <= 5000 &&
+             data.miss is int && data.miss >= 0 && data.miss <= 5000 &&
+             data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 5000 &&
+             data.maxCombo <= data.perfect + data.good &&
+             data.grade in ['S', 'A', 'B', 'C', 'D'] &&
+             isValidWeekKey(data.weekKey) &&
+             isValidSrc(data.src);
+    }
+
+    function isValidMember(data) {
+      let allowed = [
+        'id', 'name', 'romaName', 'rank', 'title', 'role',
+        'joinDate', 'dob', 'gender', 'fedId', 'pin', 'phone',
+        'emergency', 'experience', 'status', 'photo',
+        'prefDays', 'prefLocations', 'prefLocation', 'badges',
+        'createdAt', 'updatedAt', 'approvedAt'
+      ];
+      let validDays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+      let validTiers = ['none', 'black', 'bronze', 'silver', 'gold'];
+      let validBadgeIds = [
+        'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'k10', 'k11', 'k12',
+        'ts1', 'ts2', 'ts3', 'ts4',
+        'ke1', 'ke2', 'ke3',
+        'df1', 'df2', 'df3',
+        'cl1', 'cl2',
+        'tm1', 'tm2', 'tm3'
+      ];
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, ['name']) &&
+             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
+             isStringWithLength(data.name, 1, 100) &&
+             isValidOptionalStringOrNull(data, 'romaName', 0, 150) &&
+             isValidOptionalStringOrNull(data, 'rank', 0, 30) &&
+             isValidOptionalStringOrNull(data, 'title', 0, 40) &&
+             isValidOptionalStringOrNull(data, 'role', 0, 30) &&
+             isValidOptionalStringOrNull(data, 'joinDate', 0, 40) &&
+             isValidOptionalStringOrNull(data, 'dob', 0, 40) &&
+             isValidOptionalStringOrNull(data, 'gender', 0, 20) &&
+             isValidOptionalStringOrNull(data, 'fedId', 0, 64) &&
+             isValidOptionalStringOrNull(data, 'pin', 0, 64) &&
+             isValidOptionalStringOrNull(data, 'phone', 0, 40) &&
+             isValidOptionalStringOrNull(data, 'emergency', 0, 150) &&
+             isValidOptionalStringOrNull(data, 'experience', 0, 500) &&
+             (!('status' in data) || data.status == null || data.status in ['active', 'pending']) &&
+             isValidPhotoOrNull(data) &&
+             (!('prefDays' in data) ||
+              data.prefDays == null ||
+              (data.prefDays is list &&
+               data.prefDays.size() <= 7 &&
+               data.prefDays.hasOnly(validDays))) &&
+             (!('prefLocations' in data) ||
+              data.prefLocations == null ||
+              (data.prefLocations is list &&
+               data.prefLocations.size() <= 20 &&
+               (data.prefLocations.size() == 0 ||
+                (isStringWithLength(data.prefLocations[0], 1, 100) &&
+                 isStringWithLength(data.prefLocations[data.prefLocations.size() - 1], 1, 100))))) &&
+             isValidOptionalStringOrNull(data, 'prefLocation', 0, 500) &&
+             (!('badges' in data) ||
+              data.badges == null ||
+              (data.badges is map &&
+               data.badges.size() <= 27 &&
+               data.badges.keys().hasOnly(validBadgeIds) &&
+               data.badges.values().hasOnly(validTiers))) &&
+             isValidOptionalTimeOrNull(data, 'createdAt') &&
+             isValidOptionalTimeOrNull(data, 'updatedAt') &&
+             isValidOptionalTimeOrNull(data, 'approvedAt');
+    }
+
+    function isValidSchedule(data) {
+      let allowed = ['id', 'day', 'time', 'type', 'location', 'coach'];
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, ['day', 'time', 'type', 'location']) &&
+             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
+             isValidWeekday(data.day) &&
+             isStringWithLength(data.time, 1, 40) &&
+             isStringWithLength(data.type, 1, 100) &&
+             isStringWithLength(data.location, 1, 100) &&
+             isValidOptionalStringOrNull(data, 'coach', 0, 100);
+    }
+
+    function isValidLocation(data) {
+      let allowed = ['id', 'name', 'address', 'desc'];
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, ['name', 'address']) &&
+             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
+             isStringWithLength(data.name, 1, 100) &&
+             isStringWithLength(data.address, 1, 300) &&
+             isValidOptionalStringOrNull(data, 'desc', 0, 200);
+    }
+
+    function isValidAttendance(data) {
+      let allowed = ['id', 'date', 'records'];
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, ['date', 'records']) &&
+             isValidOptionalStringOrNull(data, 'id', 1, 40) &&
+             isValidIsoDate(data.date) &&
+             data.records is list &&
+             data.records.size() <= 500 &&
+             (data.records.size() == 0 ||
+              (isValidAttendanceRecord(data.records[0]) &&
+               isValidAttendanceRecord(data.records[data.records.size() - 1])));
+    }
+
+    function isValidAchievement(data) {
+      let allowed = ['id', 'memberId', 'type', 'title', 'date', 'notes'];
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, ['memberId', 'type', 'title', 'date']) &&
+             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
+             isStringWithLength(data.memberId, 1, 64) &&
+             data.type in ['獎項', '里程碑', '晉級', '委任'] &&
+             isStringWithLength(data.title, 1, 200) &&
+             isValidIsoDate(data.date) &&
+             isValidOptionalStringOrNull(data, 'notes', 0, 2000);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Rhythm drill telemetry (create-only; inspected via Firebase Console)
+    match /rhythmPlays/{playId} {
+      allow read: if false;
+      allow create: if isValidRhythmPlay(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Rhythm drill leaderboard (public read, immutable create-only)
+    match /rhythmScores/{scoreId} {
+      allow read: if true;
+      allow create: if isValidRhythmScore(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // --- Phase 1 Transitional Rules (no Firebase Auth in client yet) ---
+    // TODO(Phase 2): Replace open access with isAuthenticated()/isCoach()
+    // and split PII out of /members into /members_private.
+
+    match /members/{memberId} {
+      allow read: if true;
+      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+                       request.resource.data.id == memberId &&
+                       isValidMember(request.resource.data);
+      allow update: if isIdUnchanged(memberId) &&
+                       (!('createdAt' in resource.data) ||
+                        request.resource.data.get('createdAt', null) == resource.data.createdAt) &&
+                       isValidMember(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /schedules/{scheduleId} {
+      allow read: if true;
+      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+                       request.resource.data.id == scheduleId &&
+                       isValidSchedule(request.resource.data);
+      allow update: if isIdUnchanged(scheduleId) &&
+                       isValidSchedule(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /locations/{locationId} {
+      allow read: if true;
+      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+                       request.resource.data.id == locationId &&
+                       isValidLocation(request.resource.data);
+      allow update: if isIdUnchanged(locationId) &&
+                       isValidLocation(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if true;
+      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+                       request.resource.data.id == attendanceId &&
+                       request.resource.data.date == attendanceId &&
+                       isValidAttendance(request.resource.data);
+      allow update: if isIdUnchanged(attendanceId) &&
+                       request.resource.data.date == resource.data.date &&
+                       isValidAttendance(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /achievements/{achievementId} {
+      allow read: if true;
+      // Phase 2: after cleaning 3 orphan legacy docs, add:
+      //   && exists(/databases/$(database)/documents/members/$(request.resource.data.memberId))
+      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+                       request.resource.data.id == achievementId &&
+                       isValidAchievement(request.resource.data);
+      allow update: if isIdUnchanged(achievementId) &&
+                       (!('memberId' in resource.data) ||
+                        request.resource.data.get('memberId', null) == resource.data.memberId) &&
+                       isValidAchievement(request.resource.data);
+      allow delete: if true;
+    }
+
+    // Default deny for all other collections and paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

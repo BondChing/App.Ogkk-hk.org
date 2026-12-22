@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "org.ogkk_hk.app.twa",
+    "sha256_cert_fingerprints": ["57:3C:2F:AB:E8:2F:6B:86:ED:41:C0:94:C5:DB:D7:44:FC:48:D4:A4:27:8C:5D:79:43:7F:12:42:72:1F:90:FD"]
+  }
+}]
