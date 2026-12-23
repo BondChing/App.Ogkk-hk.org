@@ -29,8 +29,8 @@ service cloud.firestore {
     //   1. `members` still contains PII (`phone`, `dob`, `emergency`,
     //      `fedId`, `pin`) and is publicly readable/writable without
     //      Firebase Auth. `pin` is currently stored in plaintext in the doc.
-    //   2. `schedules`, `locations`, `attendance`, and `achievements` are
-    //      writable/deletable without coach authentication.
+    //   2. `schedules`, `locations`, `attendance`, `achievements`, and
+    //      `gradingExams` are writable/deletable without coach authentication.
     //   3. Role/rank/title/status fields on `members` can be modified by
     //      any client until server-verified identity is introduced.
     //   4. Phase 2 migration plan:
@@ -40,8 +40,8 @@ service cloud.firestore {
     //        title, role, status, badges, prefDays, prefLocations) and
     //        `members_private` (dob, phone, emergency, fedId, authUid;
     //        remove plaintext `pin` entirely).
-    //      - Gate writes on `schedules`/`locations`/`attendance` to `isCoach()`,
-    //        and `members_private`/`achievements` to owner or `isCoach()`.
+    //      - Gate writes on `schedules`/`locations`/`attendance`/`gradingExams`
+    //        to `isCoach()`, and `members_private`/`achievements` to owner or `isCoach()`.
     //      - Uncomment and enforce `isAuthenticated()` / `isCoach()` checks below.
     //
     // Collection: rhythmPlays
@@ -136,6 +136,42 @@ service cloud.firestore {
     //   - title: string (required, 1..200 chars)
     //   - date: string (required) - format YYYY-MM-DD
     //   - notes: string (0..2000 chars) | null (optional)
+    //
+    // Collection: gradingExams (Phase 1 transitional)
+    // Document ID: e.g. 'ge1', 'ge_<timestamp>'
+    // Fields:
+    //   - id: string (required on create, 1..64 chars, matches docId, immutable)
+    //   - title: string (required, 1..120 chars) - e.g. '2027 Q1 升級審查'
+    //   - date: string (required) - format YYYY-MM-DD (20xx)
+    //   - examiner: string (0..100 chars) | null (optional)
+    //   - location: string (0..120 chars) | null (optional)
+    //   - status: string (required) - 'draft' | 'completed'
+    //   - candidates: list<map> (required, max 200 items; CEL cannot iterate all items,
+    //                 so element shape is spot-checked on candidates[0] and candidates[size-1])
+    //       - memberId: string (required, 1..64 chars)
+    //       - name: string (required, 1..100 chars)
+    //       - gender: string (0..20 chars) | null (optional)
+    //       - division: string (optional) - '成人' | '兒童' | '長者'
+    //       - currentRank: string (required, 0..30 chars)
+    //       - currentTitle: string (required, 0..40 chars)
+    //       - targetRank: string (required, 1..30 chars)
+    //       - targetTitle: string (required, 1..40 chars)
+    //       - isSkip: bool (optional)
+    //       - kihon: int | float (optional/null, 0..40)
+    //       - kata: int | float (optional/null, 0..35)
+    //       - kumite: int | float (optional/null, 0..30)
+    //       - fitness: int | float (optional/null, 0..20)
+    //       - deduction: int | float (optional/null, 0..100)
+    //       - deductionReason: string (0..300 chars) | null (optional)
+    //       - ethicsViolation: bool (optional)
+    //       - totalScore: int | float (optional/null, 0..100)
+    //       - result: string (optional) - '未評' | '合格' | '優秀' | '補考' | '不合格'
+    //       - comment: string (0..1000 chars) | null (optional)
+    //       - applied: bool (optional)
+    //       - appliedAt: string (0..64 chars) | timestamp | null (optional)
+    //       - appliedAchId: string (0..64 chars) | null (optional)
+    //   - createdAt: string (0..64 chars) | timestamp | null (optional, immutable on update)
+    //   - updatedAt: string (0..64 chars) | timestamp | null (optional)
     //
     // ===============================================================
 
@@ -237,6 +273,53 @@ service cloud.firestore {
              rec.status in ['出席', '請假', '缺席'] &&
              rec.attitude in ['極佳', '良好', '尚可', '需努力'] &&
              isValidOptionalStringOrNull(rec, 'notes', 0, 500);
+    }
+
+    function isValidOptionalScoreOrNull(data, field, maxVal) {
+      return !(field in data) ||
+             data[field] == null ||
+             ((data[field] is int || data[field] is float) &&
+              data[field] >= 0 &&
+              data[field] <= maxVal);
+    }
+
+    function isValidExamCandidate(c) {
+      let candidateFields = [
+        'memberId', 'name', 'gender', 'division',
+        'currentRank', 'currentTitle', 'targetRank', 'targetTitle',
+        'isSkip', 'kihon', 'kata', 'kumite', 'fitness',
+        'deduction', 'deductionReason', 'ethicsViolation',
+        'totalScore', 'result', 'comment',
+        'applied', 'appliedAt', 'appliedAchId'
+      ];
+      let requiredCandidateFields = [
+        'memberId', 'name', 'currentRank', 'currentTitle', 'targetRank', 'targetTitle'
+      ];
+      return c is map &&
+             c.keys().hasOnly(candidateFields) &&
+             c.keys().hasAll(requiredCandidateFields) &&
+             isStringWithLength(c.memberId, 1, 64) &&
+             isStringWithLength(c.name, 1, 100) &&
+             isValidOptionalStringOrNull(c, 'gender', 0, 20) &&
+             (!('division' in c) || c.division in ['成人', '兒童', '長者']) &&
+             isStringWithLength(c.currentRank, 0, 30) &&
+             isStringWithLength(c.currentTitle, 0, 40) &&
+             isStringWithLength(c.targetRank, 1, 30) &&
+             isStringWithLength(c.targetTitle, 1, 40) &&
+             (!('isSkip' in c) || c.isSkip is bool) &&
+             isValidOptionalScoreOrNull(c, 'kihon', 40) &&
+             isValidOptionalScoreOrNull(c, 'kata', 35) &&
+             isValidOptionalScoreOrNull(c, 'kumite', 30) &&
+             isValidOptionalScoreOrNull(c, 'fitness', 20) &&
+             isValidOptionalScoreOrNull(c, 'deduction', 100) &&
+             isValidOptionalStringOrNull(c, 'deductionReason', 0, 300) &&
+             (!('ethicsViolation' in c) || c.ethicsViolation is bool) &&
+             isValidOptionalScoreOrNull(c, 'totalScore', 100) &&
+             (!('result' in c) || c.result in ['未評', '合格', '優秀', '補考', '不合格']) &&
+             isValidOptionalStringOrNull(c, 'comment', 0, 1000) &&
+             (!('applied' in c) || c.applied is bool) &&
+             isValidOptionalTimeOrNull(c, 'appliedAt') &&
+             isValidOptionalStringOrNull(c, 'appliedAchId', 0, 64);
     }
 
     // ===============================================================
@@ -388,6 +471,29 @@ service cloud.firestore {
              isValidOptionalStringOrNull(data, 'notes', 0, 2000);
     }
 
+    function isValidGradingExam(data) {
+      let allowed = [
+        'id', 'title', 'date', 'examiner', 'location',
+        'status', 'candidates', 'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(data, allowed) &&
+             hasRequiredFields(data, ['title', 'date', 'status', 'candidates']) &&
+             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
+             isStringWithLength(data.title, 1, 120) &&
+             isValidIsoDate(data.date) &&
+             isValidOptionalStringOrNull(data, 'examiner', 0, 100) &&
+             isValidOptionalStringOrNull(data, 'location', 0, 120) &&
+             data.status in ['draft', 'completed'] &&
+             data.candidates is list &&
+             data.candidates.size() <= 200 &&
+             (data.candidates.size() == 0 ||
+              (isValidExamCandidate(data.candidates[0]) &&
+               (data.candidates.size() == 1 ||
+                isValidExamCandidate(data.candidates[data.candidates.size() - 1])))) &&
+             isValidOptionalTimeOrNull(data, 'createdAt') &&
+             isValidOptionalTimeOrNull(data, 'updatedAt');
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -465,6 +571,18 @@ service cloud.firestore {
                        (!('memberId' in resource.data) ||
                         request.resource.data.get('memberId', null) == resource.data.memberId) &&
                        isValidAchievement(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /gradingExams/{examId} {
+      allow read: if true;
+      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+                       request.resource.data.id == examId &&
+                       isValidGradingExam(request.resource.data);
+      allow update: if isIdUnchanged(examId) &&
+                       (!('createdAt' in resource.data) ||
+                        request.resource.data.get('createdAt', null) == resource.data.createdAt) &&
+                       isValidGradingExam(request.resource.data);
       allow delete: if true;
     }
 

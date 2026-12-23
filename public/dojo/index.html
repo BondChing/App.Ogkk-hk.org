@@ -684,6 +684,50 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
         .xbox-popup-anim {
             animation: xboxPop 3.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
+
+        /* ===== 升級審查 (Grading Exam) 樣式 ===== */
+        .exam-subtab-btn.active {
+            background: #111010;
+            color: #D4AF37;
+            border-color: #D4AF37;
+        }
+        .exam-tag-chip {
+            cursor: pointer;
+            transition: background 0.12s, color 0.12s, border-color 0.12s;
+        }
+        .exam-tag-chip:hover {
+            background: #111010;
+            color: #D4AF37;
+            border-color: #111010;
+        }
+        .mobile-nav-scroll {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .mobile-nav-scroll::-webkit-scrollbar { display: none; }
+        .mobile-nav-scroll button {
+            flex: 0 0 auto;
+            white-space: nowrap;
+            padding-left: 0.78rem;
+            padding-right: 0.78rem;
+        }
+        @media print {
+            header, footer, nav, .no-print, .exam-subtab-bar, #examControlsBar, #examActionBar {
+                display: none !important;
+            }
+            body { background: #fff !important; }
+            #tab-grading { display: block !important; }
+            #examPaneRules { display: none !important; }
+            #examPaneSession { display: block !important; }
+            .exam-print-card {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                box-shadow: none !important;
+                border: 1px solid #444 !important;
+            }
+            #examPrintHeader { display: block !important; }
+        }
     </style>
 </head>
 <body class="text-stone-800 min-h-screen pb-12 flex flex-col justify-between">
@@ -716,6 +760,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                     <button type="button" onclick="switchTab('meibo')" id="nav-meibo" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-list-ol mr-1"></i> 門人名冊錄</button>
                     <button type="button" onclick="switchTab('members')" id="nav-members" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-user-ninja mr-1"></i> 學員歷程</button>
                     <button type="button" onclick="switchTab('attendance')" id="nav-attendance" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-clipboard-user mr-1"></i> 考勤態度</button>
+                    <button type="button" onclick="switchTab('grading')" id="nav-grading" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-award mr-1"></i> 升級審查</button>
                 </nav>
 
                 <!-- 登入與同步狀態 -->
@@ -733,13 +778,14 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             </div>
 
             <!-- 手機版選單 -->
-            <div class="flex md:hidden bg-stone-900 border-t border-stone-800 text-[11px]">
+            <div class="flex md:hidden mobile-nav-scroll bg-stone-900 border-t border-stone-800 text-[11px]">
                 <button type="button" onclick="switchTab('eishinkancal')" id="m-nav-eishinkancal" class="auth-only flex-1 py-3 text-center text-stone-400">日曆</button>
                 <button type="button" onclick="switchTab('calendar')" id="m-nav-calendar" class="flex-1 py-3 text-center font-bold text-dojo-gold border-b-2 border-dojo-gold">課表地點</button>
                 <button type="button" onclick="switchTab('dojokun')" id="m-nav-dojokun" class="flex-1 py-3 text-center text-stone-400">道場訓</button>
                 <button type="button" onclick="switchTab('meibo')" id="m-nav-meibo" class="flex-1 py-3 text-center text-stone-400">名冊錄</button>
                 <button type="button" onclick="switchTab('members')" id="m-nav-members" class="flex-1 py-3 text-center text-stone-400">學員歷程</button>
                 <button type="button" onclick="switchTab('attendance')" id="m-nav-attendance" class="flex-1 py-3 text-center text-stone-400">考勤態度</button>
+                <button type="button" onclick="switchTab('grading')" id="m-nav-grading" class="flex-1 py-3 text-center text-stone-400">升級審查</button>
             </div>
         </header>
 
@@ -1091,6 +1137,195 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 </div>
             </section>
 
+
+            <!-- ========================================================= -->
+            <!-- 分頁: 升級審查 (規則公開；當次考試名單與評分限教練) -->
+            <!-- ========================================================= -->
+            <section id="tab-grading" class="tab-content hidden space-y-5">
+                <!-- 頂部切換列 -->
+                <div class="exam-subtab-bar no-print bg-white p-4 rounded-xl shadow-sm border border-stone-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-bold text-stone-800 flex items-center gap-2">
+                            <i class="fa-solid fa-award text-dojo-gold"></i> 剛柔流空手道 · 升級審查
+                        </h2>
+                        <p class="text-xs text-stone-500 mt-1">十級（白帶）至一級（啡帶）及晉升初段／段位｜90 分或以上可酌情跳級</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="examSubBtnRules" onclick="switchExamSubTab('rules')" class="exam-subtab-btn active px-4 py-2 rounded-lg text-xs md:text-sm font-bold border border-stone-300 bg-stone-50 text-stone-700 transition">
+                            <i class="fa-solid fa-book-open mr-1"></i>審查規則與標準
+                        </button>
+                        <button type="button" id="examSubBtnSession" onclick="switchExamSubTab('session')" class="exam-subtab-btn px-4 py-2 rounded-lg text-xs md:text-sm font-bold border border-stone-300 bg-stone-50 text-stone-700 transition">
+                            <i class="fa-solid fa-clipboard-check mr-1"></i>當次考試名單與評分
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 子頁 A：審查規則與標準（公開可查閱） -->
+                <div id="examPaneRules" class="space-y-5">
+                    <!-- 總評分結構 -->
+                    <div class="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-stone-200">
+                        <h3 class="text-lg font-bold text-stone-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-scale-balanced text-dojo-red"></i> 一、總評分結構與合格標準（滿分 100 分）
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs md:text-sm border-collapse min-w-[600px]">
+                                <thead>
+                                    <tr class="bg-stone-900 text-dojo-gold text-center">
+                                        <th class="p-2.5 text-left rounded-tl-lg">考核階段</th>
+                                        <th class="p-2.5">目標帶色／級別</th>
+                                        <th class="p-2.5">基本功<br><span class="text-[10px] font-normal text-stone-300">Kihon</span></th>
+                                        <th class="p-2.5">型<br><span class="text-[10px] font-normal text-stone-300">Kata</span></th>
+                                        <th class="p-2.5">對打<br><span class="text-[10px] font-normal text-stone-300">Kumite</span></th>
+                                        <th class="p-2.5">體能意志</th>
+                                        <th class="p-2.5">合格</th>
+                                        <th class="p-2.5 rounded-tr-lg">優秀 / 跳級</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="examStageWeightsBody" class="divide-y divide-stone-200 text-center"></tbody>
+                            </table>
+                        </div>
+                        <div class="mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1">
+                            <p><b>禮儀與紀律扣分制：</b>進出道場未行禮、道袍儀容不整、未依指令動作或對考官／對手欠缺尊重，每項每次扣除總分 <b>2–5 分</b>。黑帶審查若出現嚴重違反武德之行為，直接判定為「<b>不合格</b>」。</p>
+                            <p><b>本館補充規則：</b>白帶（含無級）等同 <b>10 級</b>，升級預設為 <b>黃帶 9 級</b>；總分達 <b>90 分或以上</b> 顯示「可跳級」提示，由主考官確認最終升級／跳級目標。</p>
+                        </div>
+                    </div>
+
+                    <!-- 型 (Kata) 核心規則 -->
+                    <div class="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-stone-200">
+                        <h3 class="text-lg font-bold text-stone-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-torii-gate text-dojo-red"></i> 二、型 (Kata) 考核核心規則
+                        </h3>
+                        <div class="grid md:grid-cols-3 gap-3 text-xs md:text-sm">
+                            <div class="p-3.5 rounded-lg bg-stone-50 border border-stone-200">
+                                <div class="font-bold text-stone-800 mb-1">1. 起步標準</div>
+                                <p class="text-stone-600">由 <b>擊碎一 (Gekisai Dai Ichi)</b> 開始，建立正確路線與發力基礎。</p>
+                            </div>
+                            <div class="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200">
+                                <div class="font-bold text-emerald-900 mb-1">2. 綠帶 (6級) 核心門檻</div>
+                                <p class="text-emerald-800">綠帶 6 級或以上必須掌握 <b>三戰 (Sanchin)</b>；六級必須學識 <b>制引戰 (Seiyunchin)</b>。</p>
+                            </div>
+                            <div class="p-3.5 rounded-lg bg-amber-50 border border-amber-200">
+                                <div class="font-bold text-amber-900 mb-1">3. 指定型＋自選型</div>
+                                <p class="text-amber-800">中級（綠帶 6 級）起正式採用「<b>一套指定型＋一套自選型</b>」制度（從已學／更高階型選出最熟練一套）。</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 十級至初段晉級規格總表 -->
+                    <div class="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-stone-200">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                            <div>
+                                <h3 class="text-lg font-bold text-stone-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-layer-group text-dojo-red"></i> 三、十級至初段晉級規格總表
+                                </h3>
+                                <p class="text-xs text-stone-500 mt-0.5">體能標準為成人組 <b>男 / 女</b>；兒童組或長者組可按年齡比例酌情調整至 <b>50%–70%</b>。</p>
+                            </div>
+                            <select id="examRuleStageFilter" onchange="renderGradingRules()" class="px-3 py-1.5 text-xs font-bold border border-stone-300 rounded-lg bg-white text-stone-700">
+                                <option value="all">顯示全部級別 (10項)</option>
+                                <option value="beginner">初級（黃 / 橙帶）</option>
+                                <option value="intermediate">中級（綠 / 藍帶）</option>
+                                <option value="advanced">高級（啡帶）</option>
+                                <option value="dan">段位（黑帶 初段）</option>
+                            </select>
+                        </div>
+                        <div id="examRuleMatrixList" class="space-y-2.5"></div>
+                    </div>
+
+                    <!-- 四大範疇評分細則 -->
+                    <div class="bg-white p-4 md:p-6 rounded-xl shadow-sm border border-stone-200">
+                        <h3 class="text-lg font-bold text-stone-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-dojo-red"></i> 四、四大範疇評分細則（考官指引）
+                        </h3>
+                        <div class="grid md:grid-cols-2 gap-3 text-xs md:text-sm" id="examRubricCards"></div>
+                    </div>
+                </div>
+
+                <!-- 子頁 B：當次考試名單與評分（限教練操作） -->
+                <div id="examPaneSession" class="hidden space-y-4">
+                    <!-- 非教練提示 -->
+                    <div id="examGuestNotice" class="bg-white p-8 rounded-2xl shadow-sm border border-stone-200 text-center space-y-3 max-w-xl mx-auto my-6">
+                        <div class="w-14 h-14 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto text-xl border border-amber-200">
+                            <i class="fa-solid fa-user-shield"></i>
+                        </div>
+                        <h3 class="text-lg font-bold font-dojo-title text-stone-800">考官評分區（僅限教練登入）</h3>
+                        <p class="text-xs text-stone-500 leading-relaxed">
+                            考試名單、現場打分同跳級決策由教練管理。<br>
+                            學員喺結果發佈後，可到「<b>學員歷程</b>」查閱自己嘅晉級結果、分數明細同考官評語。
+                        </p>
+                        <button type="button" onclick="openLoginModal()" class="px-5 py-2 bg-dojo-black text-dojo-gold rounded-lg text-xs font-bold hover:bg-stone-800 transition">
+                            <i class="fa-solid fa-key mr-1"></i>教練登入
+                        </button>
+                    </div>
+
+                    <!-- 教練工作台 -->
+                    <div id="examCoachWorkspace" class="hidden space-y-4">
+                        <!-- 列印專用抬頭 -->
+                        <div id="examPrintHeader" class="hidden border-b-2 border-stone-900 pb-3 mb-4">
+                            <h1 class="text-2xl font-bold font-dojo-title">OGKK 榮心館 · 剛柔流空手道升級審查評分表</h1>
+                            <p id="examPrintMeta" class="text-sm text-stone-700 mt-1"></p>
+                        </div>
+
+                        <!-- 考期選擇與操作 -->
+                        <div id="examControlsBar" class="no-print bg-white p-4 rounded-xl shadow-sm border border-stone-200 space-y-3">
+                            <div class="flex flex-col md:flex-row md:items-center gap-2.5">
+                                <label class="text-xs font-bold text-stone-600 shrink-0">選擇考期：</label>
+                                <select id="examSessionSelect" onchange="selectGradingExam(this.value)" class="flex-1 p-2 border border-stone-300 rounded-lg bg-white text-sm font-bold text-stone-800">
+                                    <option value="">— 尚未建立考期 —</option>
+                                </select>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" onclick="openCreateExamModal()" class="px-3.5 py-2 bg-dojo-black text-dojo-gold rounded-lg text-xs font-bold hover:bg-stone-800 transition">
+                                        <i class="fa-solid fa-plus mr-1"></i>新增考期
+                                    </button>
+                                    <button type="button" id="btnEditExamMeta" onclick="openEditExamMetaModal()" class="px-3 py-2 border border-stone-300 bg-stone-50 text-stone-700 rounded-lg text-xs font-bold hover:bg-stone-100 hidden">
+                                        <i class="fa-solid fa-pen mr-1"></i>考期資料
+                                    </button>
+                                    <button type="button" id="btnDeleteExam" onclick="deleteCurrentExam()" class="px-3 py-2 border border-red-200 bg-red-50 text-red-700 rounded-lg text-xs font-bold hover:bg-red-100 hidden">
+                                        <i class="fa-solid fa-trash mr-1"></i>刪除考期
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="examMetaBanner" class="hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-stone-700"></div>
+                        </div>
+
+                        <!-- 無考期空狀態 -->
+                        <div id="examEmptyState" class="bg-white p-10 rounded-xl shadow-sm border border-dashed border-stone-300 text-center space-y-3">
+                            <i class="fa-solid fa-clipboard-list text-3xl text-stone-300"></i>
+                            <p class="text-sm font-bold text-stone-600">暫時未有升級審查考期</p>
+                            <p class="text-xs text-stone-400">撳右上「新增考期」建立今次考試，就可以由現有名冊勾選考生並開始打分。</p>
+                            <button type="button" onclick="openCreateExamModal()" class="px-4 py-2 bg-dojo-gold text-dojo-black rounded-lg text-xs font-bold hover:bg-amber-400">
+                                <i class="fa-solid fa-plus mr-1"></i>立即建立第一個考期
+                            </button>
+                        </div>
+
+                        <!-- 當前考期統計與按鈕 -->
+                        <div id="examActionBar" class="hidden no-print bg-stone-900 text-white p-4 rounded-xl shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                            <div id="examSummaryStats" class="flex flex-wrap gap-2 text-xs"></div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="openAddCandidatesModal()" class="px-3 py-2 bg-white text-stone-900 rounded-lg text-xs font-bold hover:bg-stone-100">
+                                    <i class="fa-solid fa-user-plus mr-1"></i>加入考生
+                                </button>
+                                <button type="button" onclick="saveCurrentExamCloud(true)" class="px-3 py-2 bg-stone-700 text-white rounded-lg text-xs font-bold hover:bg-stone-600">
+                                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i>儲存進度
+                                </button>
+                                <button type="button" onclick="openApplyPromotionsModal()" class="px-3 py-2 bg-dojo-gold text-dojo-black rounded-lg text-xs font-bold hover:bg-amber-400">
+                                    <i class="fa-solid fa-check-double mr-1"></i>發佈升級結果
+                                </button>
+                                <button type="button" onclick="exportExamExcel()" class="px-3 py-2 bg-emerald-700 text-white rounded-lg text-xs font-bold hover:bg-emerald-600">
+                                    <i class="fa-solid fa-file-excel mr-1"></i>匯出 Excel
+                                </button>
+                                <button type="button" onclick="printExamSheet()" class="px-3 py-2 bg-stone-800 border border-stone-600 text-stone-200 rounded-lg text-xs font-bold hover:bg-stone-700">
+                                    <i class="fa-solid fa-print mr-1"></i>列印
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 考生評分卡列表 -->
+                        <div id="examCandidatesContainer" class="space-y-4"></div>
+                    </div>
+                </div>
+            </section>
+
         </main>
     </div>
 
@@ -1284,6 +1519,76 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL: 新增/編輯考期 -->
+    <div id="modalGradingExam" class="fixed inset-0 bg-black/65 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 relative border-t-8 border-dojo-gold">
+            <button type="button" onclick="closeModal('modalGradingExam')" class="absolute top-4 right-4 text-stone-400 hover:text-stone-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <h3 id="modalGradingExamTitle" class="text-lg font-bold text-stone-800 font-dojo-title mb-4">新增升級審查考期</h3>
+            <form onsubmit="saveExamMetaForm(event)" class="space-y-3 text-sm">
+                <input type="hidden" id="examFormId">
+                <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">考期名稱 *</label>
+                    <input type="text" id="examFormTitle" required maxlength="120" placeholder="例：2027 Q1 升級審查" class="w-full p-2 border border-stone-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">考試日期 *</label>
+                    <input type="date" id="examFormDate" required class="w-full p-2 border border-stone-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">主考官</label>
+                    <input type="text" id="examFormExaminer" maxlength="100" placeholder="例：程振邦師範" class="w-full p-2 border border-stone-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">考試地點</label>
+                    <input type="text" id="examFormLocation" list="examLocationOptions" maxlength="120" placeholder="可選現有道場地點或自行輸入" class="w-full p-2 border border-stone-300 rounded-lg">
+                    <datalist id="examLocationOptions"></datalist>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modalGradingExam')" class="px-4 py-2 text-xs font-bold text-stone-600 hover:bg-stone-100 rounded-lg">取消</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-bold bg-dojo-black text-dojo-gold rounded-lg hover:bg-stone-800">儲存考期</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: 由名冊加入考生 -->
+    <div id="modalExamAddCandidates" class="fixed inset-0 bg-black/65 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-5 relative border-t-8 border-dojo-gold max-h-[88vh] flex flex-col">
+            <button type="button" onclick="closeModal('modalExamAddCandidates')" class="absolute top-4 right-4 text-stone-400 hover:text-stone-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <h3 class="text-lg font-bold text-stone-800 font-dojo-title mb-2">由門人名冊加入考生</h3>
+            <p class="text-xs text-stone-500 mb-3">勾選要參加今次考試嘅學員；白帶（含無級）會自動視為 10 級，預設目標為黃帶 9 級。</p>
+            <div class="flex gap-2 mb-3">
+                <input type="text" id="examCandidateSearch" oninput="renderAddCandidatesList()" placeholder="搜尋姓名或帶色…" class="flex-1 p-2 text-xs border border-stone-300 rounded-lg">
+                <button type="button" onclick="toggleSelectAllCandidates(true)" class="px-2.5 py-1.5 text-xs font-bold border border-stone-300 rounded-lg bg-stone-50 hover:bg-stone-100">全選</button>
+                <button type="button" onclick="toggleSelectAllCandidates(false)" class="px-2.5 py-1.5 text-xs font-bold border border-stone-300 rounded-lg bg-stone-50 hover:bg-stone-100">清除</button>
+            </div>
+            <div id="examCandidatePickList" class="flex-1 overflow-y-auto space-y-1.5 pr-1 border-t border-b border-stone-200 py-2"></div>
+            <div class="pt-3 flex justify-between items-center">
+                <span id="examCandidatePickCount" class="text-xs font-bold text-stone-600">已選 0 人</span>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeModal('modalExamAddCandidates')" class="px-4 py-2 text-xs font-bold text-stone-600 hover:bg-stone-100 rounded-lg">取消</button>
+                    <button type="button" onclick="confirmAddCandidates()" class="px-5 py-2 text-xs font-bold bg-dojo-black text-dojo-gold rounded-lg hover:bg-stone-800">加入名單</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: 確認發佈升級／跳級結果 -->
+    <div id="modalExamApplyPromotions" class="fixed inset-0 bg-black/65 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-5 relative border-t-8 border-dojo-gold max-h-[88vh] flex flex-col">
+            <button type="button" onclick="closeModal('modalExamApplyPromotions')" class="absolute top-4 right-4 text-stone-400 hover:text-stone-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <h3 class="text-lg font-bold text-stone-800 font-dojo-title mb-1">確認發佈升級結果</h3>
+            <p class="text-xs text-stone-500 mb-3">以下「合格／優秀」且尚未同步嘅考生，會自動更新<b>門人帶色與級數</b>，並喺<b>學員歷程</b>寫入分數明細同考官評語（補考／不合格唔會改動級別）。</p>
+            <div id="examApplyPreviewList" class="flex-1 overflow-y-auto space-y-2 pr-1 border-t border-b border-stone-200 py-2.5 text-xs"></div>
+            <div class="pt-3 flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modalExamApplyPromotions')" class="px-4 py-2 text-xs font-bold text-stone-600 hover:bg-stone-100 rounded-lg">再檢查一下</button>
+                <button type="button" id="btnConfirmApplyPromotions" onclick="executeApplyPromotions()" class="px-5 py-2 text-xs font-bold bg-dojo-gold text-dojo-black rounded-lg hover:bg-amber-400">
+                    <i class="fa-solid fa-check-double mr-1"></i>確認發佈並同步名冊
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1899,6 +2204,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             renderLocations();
             renderSchedules();
             if (typeof eishinkanMonthCalOnAuthChange === 'function') eishinkanMonthCalOnAuthChange();
+            if (typeof updateGradingRoleUI === 'function') updateGradingRoleUI();
         }
 
         window.openLoginModal = function() {
@@ -2207,7 +2513,17 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 }
             }, err => console.warn(err));
 
-            // 5. 考勤監聽
+            // 6. 升級審查監聽
+            db.collection("gradingExams").onSnapshot(function(snapshot) {
+                gradingExams = [];
+                snapshot.forEach(doc => gradingExams.push({ id: doc.id, ...doc.data() }));
+                gradingExams.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+                setLocalData("gradingExams", gradingExams);
+                if (!currentExamId && gradingExams.length > 0) currentExamId = gradingExams[0].id;
+                if (typeof renderGradingSession === 'function') renderGradingSession();
+            }, err => console.warn('[gradingExams]', err));
+
+                        // 5. 考勤監聽
             db.collection("attendance").onSnapshot(function(snapshot) {
                 if (!snapshot.empty) {
                     attendanceLogs = [];
@@ -2230,7 +2546,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             var activeNav = document.getElementById('nav-' + name);
             if (activeNav) { activeNav.classList.add('bg-dojo-gold', 'text-dojo-black'); activeNav.classList.remove('text-stone-300'); }
 
-            ['eishinkancal', 'calendar', 'dojokun', 'meibo', 'members', 'attendance'].forEach(t => {
+            ['eishinkancal', 'calendar', 'dojokun', 'meibo', 'members', 'attendance', 'grading'].forEach(t => {
                 var m = document.getElementById('m-nav-' + t);
                 if (m) {
                     var authExtra = (t === 'eishinkancal') ? 'auth-only ' : '';
@@ -2241,6 +2557,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
 
             if (name === 'attendance') handleAttendanceDateChange();
             if (name === 'eishinkancal' && typeof eishinkanMonthCalEnsure === 'function') eishinkanMonthCalEnsure();
+            if (name === 'grading' && typeof renderGradingTab === 'function') renderGradingTab();
         };
 
         function getRankWeight(rank, title, role) {
@@ -3494,6 +3811,994 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
         window.closeModal = function(id) {
             var modal = document.getElementById(id);
             if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+        };
+
+        /* ===== 剛柔流空手道 升級審查模組 (規則 + 名單打分 + 跳級 + 銜接名冊與歷程) ===== */
+        var gradingExams = getLocalData("gradingExams") || [];
+        var currentExamId = gradingExams.length > 0 ? gradingExams[0].id : '';
+        var activeExamSubTab = 'rules';
+        var examAutoSaveTimer = null;
+
+        var GRADING_STAGES = {
+            beginner: {
+                key: 'beginner',
+                name: '初級',
+                label: '黃 (9級) / 橙 (8-7級)',
+                weights: { kihon: 40, kata: 25, kumite: 15, fitness: 20 },
+                pass: 60,
+                excellent: 85,
+                skipThreshold: 90
+            },
+            intermediate: {
+                key: 'intermediate',
+                name: '中級',
+                label: '綠 (6-5級) / 藍 (4-3級)',
+                weights: { kihon: 30, kata: 30, kumite: 25, fitness: 15 },
+                pass: 65,
+                excellent: 88,
+                skipThreshold: 90
+            },
+            advanced: {
+                key: 'advanced',
+                name: '高級',
+                label: '啡 (2-1級)',
+                weights: { kihon: 25, kata: 35, kumite: 25, fitness: 15 },
+                pass: 70,
+                excellent: 90,
+                skipThreshold: 90
+            },
+            dan: {
+                key: 'dan',
+                name: '段位',
+                label: '黑帶 (初段 Shodan 以上)',
+                weights: { kihon: 20, kata: 35, kumite: 30, fitness: 15 },
+                pass: 75,
+                excellent: 90,
+                skipThreshold: 90
+            }
+        };
+
+        // 白帶（含無級）= index 0 (10級)，升級預設黃帶 9級 (index 1)
+        var GRADE_LADDER = [
+            { rank: '白帶', title: '10級', stage: 'beginner' },
+            { rank: '黃帶', title: '9級',  stage: 'beginner' },
+            { rank: '橙帶', title: '8級',  stage: 'beginner' },
+            { rank: '橙帶', title: '7級',  stage: 'beginner' },
+            { rank: '綠帶', title: '6級',  stage: 'intermediate' },
+            { rank: '綠帶', title: '5級',  stage: 'intermediate' },
+            { rank: '藍帶', title: '4級',  stage: 'intermediate' },
+            { rank: '藍帶', title: '3級',  stage: 'intermediate' },
+            { rank: '啡帶', title: '2級',  stage: 'advanced' },
+            { rank: '啡帶', title: '1級',  stage: 'advanced' },
+            { rank: '黑帶', title: '初段', stage: 'dan' },
+            { rank: '黑帶', title: '二段', stage: 'dan' },
+            { rank: '黑帶', title: '三段', stage: 'dan' },
+            { rank: '黑帶', title: '四段', stage: 'dan' },
+            { rank: '黑帶', title: '五段', stage: 'dan' },
+            { rank: '黑帶', title: '六段', stage: 'dan' },
+            { rank: '黑帶', title: '七段', stage: 'dan' },
+            { rank: '黑帶', title: '八段', stage: 'dan' },
+            { rank: '黑帶', title: '九段', stage: 'dan' },
+            { rank: '黑帶', title: '十段', stage: 'dan' }
+        ];
+
+        var GRADING_SPEC_ROWS = [
+            { key: '黃帶|9級', stage: 'beginner', step: '10級 → 9級', belt: '黃帶', kihon: '正拳直擊、上/中/下受、前踢 (Mae-geri)、不動立與三戰立基礎', kata: '指定型：擊碎一 (Gekisai Dai Ichi)（無自選型）', kumite: '基礎距離感練習 / 單步約定對打 (Ippon)', fitness: '掌上壓 10/8、深蹲 20/15、腹肌 15/10' },
+            { key: '橙帶|8級', stage: 'beginner', step: '9級 → 8級', belt: '橙帶', kihon: '雙連擊、橫踢 (Yoko-geri)、手刀受、四股立移動', kata: '指定型：擊碎一（要求節奏與發力）（無自選型）', kumite: '單步約定對打（左右各 2 種防反）', fitness: '掌上壓 15/10、深蹲 25/20、腹肌 20/15' },
+            { key: '橙帶|7級', stage: 'beginner', step: '8級 → 7級', belt: '橙帶', kihon: '迴旋踢 (Mawashi-geri)、裏拳、肘擊基礎、貓足立', kata: '指定型：擊碎二 (Gekisai Dai Ni)（無自選型）', kumite: '三步約定對打 (Sanbon Kumite)', fitness: '掌上壓 20/12、深蹲 30/25、腹肌 25/20' },
+            { key: '綠帶|6級', stage: 'intermediate', step: '7級 → 6級', belt: '綠帶', kihon: '連續組合（踢+雙拳+格擋）、轉身反擊、基本呼吸法', kata: '指定型：三戰 (Sanchin) ＋ 制引戰 (Seiyunchin)｜自選型：1 套（擊碎一或二）', kumite: '約定對打 + 自由步法移動', fitness: '掌上壓 25/15、深蹲 35/30、腹肌 30/25' },
+            { key: '綠帶|5級', stage: 'intermediate', step: '6級 → 5級', belt: '綠帶', kihon: '複雜格擋反擊組合、關節踢、後踢 (Ushiro-geri) 基礎', kata: '指定型：三戰 ＋ 碎破 (Saifa)｜自選型：1 套（制引戰或擊碎二）', kumite: '半自由對打 (Semi-free Kumite)', fitness: '掌上壓 30/18、深蹲 40/35、腹肌 35/25' },
+            { key: '藍帶|4級', stage: 'intermediate', step: '5級 → 4級', belt: '藍帶', kihon: '高速連擊組合、柔法卸力 (Kake-uke)、雙手格擋', kata: '指定型：三戰 ＋ 轉掌 (Tensho)｜自選型：1 套（制引戰或碎破）', kumite: '自由對打 (Jiyu Kumite) 2 分鐘 x 1 回', fitness: '掌上壓 35/20、深蹲 45/40、腹肌 40/30' },
+            { key: '藍帶|3級', stage: 'intermediate', step: '4級 → 3級', belt: '藍帶', kihon: '全套剛柔手法移動、進退步轉換、閉息與吐納配合', kata: '指定型：三戰 ＋ 十八手 (Shisochin)｜自選型：1 套（制引戰/轉掌/碎破）', kumite: '自由對打 2 分鐘 x 2 回（攻防轉換）', fitness: '掌上壓 40/25、深蹲 50/45、腹肌 45/35' },
+            { key: '啡帶|2級', stage: 'advanced', step: '3級 → 2級', belt: '啡帶', kihon: '高難度轉身組合、寸止精準控制、雙向發力練習', kata: '指定型：三戰 ＋ 四向戰 (Sanseru)｜自選型：1 套（已學高階型）', kumite: '自由對打 2 分鐘 x 2–3 回（距離與策略）', fitness: '掌上壓 45/28、深蹲 60/50、腹肌 50/40' },
+            { key: '啡帶|1級', stage: 'advanced', step: '2級 → 1級', belt: '啡帶', kihon: '考官隨機指令連續技、展現成熟腰胯與極點 (Kime)', kata: '指定型：三戰 ＋ 三十六手 (Sepai)｜自選型：1 套（已學高階型）', kumite: '自由對打 2 分鐘 x 3 回 + 基礎分解 (Bunkai)', fitness: '掌上壓 50/30、深蹲 70/60、腹肌 60/45' },
+            { key: '黑帶|初段', stage: 'dan', step: '1級 → 初段', belt: '黑帶', kihon: '全套基本功綜合演練、站架穩定度與氣勢', kata: '指定型：三戰 ＋ 轉掌 ＋ 抽考 1 套｜自選型：1 套高階型 ＋ 型分解 (Bunkai)', kumite: '連續自由對打（5–10 人車輪戰，每場 1.5–2 分鐘）', fitness: '拳面掌上壓 50+/35+、深蹲 100/80、腹肌 80/60、跳蹲 20/15' }
+        ];
+
+        var GRADING_RUBRICS = [
+            {
+                title: '1. 基本功 (Kihon)',
+                icon: 'fa-hand-fist',
+                items: [
+                    '重心與站架 (35%)：膝蓋唔內扣、重心穩固，移動時頭部高度水平。',
+                    '路線與極點 (35%)：出拳／踢擊／格擋路線正確，動作完結有清晰 Kime。',
+                    '收拳與轉胯 (30%)：收拳 (Hiki-te) 到位有力，腰胯帶動上肢，避免聳肩。'
+                ]
+            },
+            {
+                title: '2. 型 (Kata)',
+                icon: 'fa-torii-gate',
+                items: [
+                    '演武線與記憶 (30%)：路線 (Embusen) 正確，無停頓、忘招或猶豫。',
+                    '剛柔與節奏 (30%)：快慢緩急清晰，剛（硬力）與柔（圓弧卸力）自然轉換。',
+                    '呼吸與眼神 (25%)：綠帶以上重點評核《三戰》息吹 (Ibuki) 與殘心 (Zanshin)。',
+                    '站架穩定度 (15%)：轉身軸心穩健，三戰立／四股立／貓足立到位。'
+                ]
+            },
+            {
+                title: '3. 對打 (Kumite)',
+                icon: 'fa-bolt',
+                items: [
+                    '距離感與時機 (35%)：準確掌握 Maai 距離，於適當時間攻擊或閃避。',
+                    '控制力與寸止 (30%)：有效目標點到即止，無失控重擊或惡意犯規。',
+                    '防禦反擊與殘心 (35%)：及時化解並銜接反擊，完結後仍保持戒備。'
+                ]
+            },
+            {
+                title: '4. 體能與意志 (Fitness & Spirit)',
+                icon: 'fa-heart-pulse',
+                items: [
+                    '數量達標 (60%)：規定時間或要求內完成指定次數。',
+                    '動作質素 (25%)：身體保持直線、下降幅度足夠，避免塌腰或半下。',
+                    '鬥志與氣合 (15%)：接近極限仍堅持完成，氣合清晰不放棄。'
+                ]
+            }
+        ];
+
+        var EXAM_COMMENT_TAGS = ['站架穩健', '極點清晰', '三戰息吹', '寸止控制', '收拳到位', '鬥志極佳', '留意步伐', '加強型路線'];
+
+        function examEsc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function findGradeIdx(rank, title) {
+            if (rank === '白帶') return 0; // 白帶（含無級）= 10級
+            var i = GRADE_LADDER.findIndex(function(g) { return g.rank === rank && g.title === title; });
+            if (i >= 0) return i;
+            // Fallback by belt color
+            var byBelt = GRADE_LADDER.findIndex(function(g) { return g.rank === rank; });
+            return byBelt >= 0 ? byBelt : 0;
+        }
+
+        function getStageForGrade(rank, title) {
+            var idx = findGradeIdx(rank, title);
+            var stageKey = GRADE_LADDER[idx] ? GRADE_LADDER[idx].stage : 'beginner';
+            return GRADING_STAGES[stageKey] || GRADING_STAGES.beginner;
+        }
+
+        function getSpecForTarget(rank, title) {
+            var exact = GRADING_SPEC_ROWS.find(function(r) { return r.key === (rank + '|' + title); });
+            if (exact) return exact;
+            if (rank === '黑帶') return GRADING_SPEC_ROWS[GRADING_SPEC_ROWS.length - 1];
+            return GRADING_SPEC_ROWS[0];
+        }
+
+        function computeExamCandidate(c) {
+            var stage = getStageForGrade(c.targetRank, c.targetTitle);
+            var w = stage.weights;
+            var hasAny = (c.kihon !== null && c.kihon !== undefined && c.kihon !== '') ||
+                         (c.kata !== null && c.kata !== undefined && c.kata !== '') ||
+                         (c.kumite !== null && c.kumite !== undefined && c.kumite !== '') ||
+                         (c.fitness !== null && c.fitness !== undefined && c.fitness !== '');
+            var clamp = function(v, max) {
+                var n = Number(v);
+                if (!Number.isFinite(n) || n < 0) return 0;
+                return Math.min(max, Math.round(n * 10) / 10);
+            };
+            var kihon = clamp(c.kihon, w.kihon);
+            var kata = clamp(c.kata, w.kata);
+            var kumite = clamp(c.kumite, w.kumite);
+            var fitness = clamp(c.fitness, w.fitness);
+            var deduction = clamp(c.deduction, 100);
+            var raw = kihon + kata + kumite + fitness - deduction;
+            var total = hasAny ? Math.max(0, Math.min(100, Math.round(raw * 10) / 10)) : null;
+
+            var curIdx = findGradeIdx(c.currentRank, c.currentTitle);
+            var tgtIdx = findGradeIdx(c.targetRank, c.targetTitle);
+            var isSkip = tgtIdx - curIdx >= 2;
+            var canSkipMore = !!(total !== null && total >= stage.skipThreshold && !c.ethicsViolation && (tgtIdx - curIdx) < 2 && (curIdx + 2) < GRADE_LADDER.length);
+
+            var suggested = '未評';
+            if (c.ethicsViolation) suggested = '不合格';
+            else if (total !== null) {
+                if (total >= stage.excellent) suggested = '優秀';
+                else if (total >= stage.pass) suggested = '合格';
+                else suggested = '不合格';
+            }
+
+            return { stage: stage, total: total, isSkip: isSkip, canSkipMore: canSkipMore, suggested: suggested, hasAny: hasAny, curIdx: curIdx, tgtIdx: tgtIdx };
+        }
+
+        function getCurrentExam() {
+            if (!currentExamId) return null;
+            return gradingExams.find(function(x) { return x.id === currentExamId; }) || null;
+        }
+
+        window.renderGradingRules = function() {
+            var body = document.getElementById('examStageWeightsBody');
+            if (body) {
+                body.innerHTML = ['beginner', 'intermediate', 'advanced', 'dan'].map(function(k) {
+                    var s = GRADING_STAGES[k];
+                    return '<tr class="hover:bg-stone-50">' +
+                        '<td class="p-2.5 text-left font-bold text-stone-800">' + s.name + '</td>' +
+                        '<td class="p-2.5 text-stone-700">' + s.label + '</td>' +
+                        '<td class="p-2.5 font-mono font-bold">' + s.weights.kihon + ' 分</td>' +
+                        '<td class="p-2.5 font-mono font-bold">' + s.weights.kata + ' 分</td>' +
+                        '<td class="p-2.5 font-mono font-bold">' + s.weights.kumite + ' 分</td>' +
+                        '<td class="p-2.5 font-mono font-bold">' + s.weights.fitness + ' 分</td>' +
+                        '<td class="p-2.5 font-bold text-emerald-700">' + s.pass + ' 分</td>' +
+                        '<td class="p-2.5 font-bold text-amber-700">' + s.excellent + '+ 分' + (s.excellent < 90 ? '<div class="text-[10px] font-normal text-stone-500">90+ 可跳級</div>' : '') + '</td>' +
+                        '</tr>';
+                }).join('');
+            }
+
+            var filterEl = document.getElementById('examRuleStageFilter');
+            var filter = filterEl ? filterEl.value : 'all';
+            var listEl = document.getElementById('examRuleMatrixList');
+            if (listEl) {
+                var rows = GRADING_SPEC_ROWS.filter(function(r) { return filter === 'all' || r.stage === filter; });
+                listEl.innerHTML = rows.map(function(r) {
+                    var st = GRADING_STAGES[r.stage];
+                    return '<div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50/70">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+                        '<div class="flex items-center gap-2">' +
+                        '<span class="px-2 py-0.5 rounded text-xs font-bold ' + getBeltBadgeClass(r.belt) + '">' + r.belt + '</span>' +
+                        '<span class="font-bold text-sm text-stone-800">' + r.step + '</span>' +
+                        '</div>' +
+                        '<span class="text-[11px] font-bold text-stone-500">' + st.name + '｜權重 ' + st.weights.kihon + '/' + st.weights.kata + '/' + st.weights.kumite + '/' + st.weights.fitness + '｜合格 ' + st.pass + '</span>' +
+                        '</div>' +
+                        '<div class="grid md:grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-stone-700">' +
+                        '<div><b class="text-stone-900">基本功：</b>' + r.kihon + '</div>' +
+                        '<div><b class="text-stone-900">型 (Kata)：</b>' + r.kata + '</div>' +
+                        '<div><b class="text-stone-900">對打：</b>' + r.kumite + '</div>' +
+                        '<div><b class="text-stone-900">體能 (男/女)：</b>' + r.fitness + '</div>' +
+                        '</div></div>';
+                }).join('');
+            }
+
+            var rubEl = document.getElementById('examRubricCards');
+            if (rubEl) {
+                rubEl.innerHTML = GRADING_RUBRICS.map(function(rb) {
+                    return '<div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50">' +
+                        '<div class="font-bold text-stone-800 mb-2"><i class="fa-solid ' + rb.icon + ' text-dojo-gold mr-1.5"></i>' + rb.title + '</div>' +
+                        '<ul class="space-y-1.5 text-stone-600 list-disc pl-4">' +
+                        rb.items.map(function(it) { return '<li>' + it + '</li>'; }).join('') +
+                        '</ul></div>';
+                }).join('');
+            }
+        };
+
+        window.updateGradingRoleUI = function() {
+            var isCoach = (userRole === 'coach');
+            var notice = document.getElementById('examGuestNotice');
+            var ws = document.getElementById('examCoachWorkspace');
+            if (notice) notice.classList.toggle('hidden', isCoach);
+            if (ws) ws.classList.toggle('hidden', !isCoach);
+            if (isCoach) renderGradingSession();
+        };
+
+        window.switchExamSubTab = function(sub) {
+            activeExamSubTab = sub;
+            var rPane = document.getElementById('examPaneRules');
+            var sPane = document.getElementById('examPaneSession');
+            var rBtn = document.getElementById('examSubBtnRules');
+            var sBtn = document.getElementById('examSubBtnSession');
+            if (rPane) rPane.classList.toggle('hidden', sub !== 'rules');
+            if (sPane) sPane.classList.toggle('hidden', sub !== 'session');
+            if (rBtn) rBtn.classList.toggle('active', sub === 'rules');
+            if (sBtn) sBtn.classList.toggle('active', sub === 'session');
+            if (sub === 'rules') renderGradingRules();
+            else updateGradingRoleUI();
+        };
+
+        window.renderGradingTab = function() {
+            renderGradingRules();
+            updateGradingRoleUI();
+        };
+
+        function sanitizeExamForCloud(exam) {
+            var cands = (exam.candidates || []).slice(0, 200).map(function(c) {
+                var calc = computeExamCandidate(c);
+                var toNumOrNull = function(v, max) {
+                    if (v === '' || v === null || v === undefined) return null;
+                    var n = Number(v);
+                    if (!Number.isFinite(n)) return null;
+                    return Math.max(0, Math.min(max, Math.round(n * 10) / 10));
+                };
+                var res = ['未評', '合格', '優秀', '補考', '不合格'].indexOf(c.result) >= 0 ? c.result : '未評';
+                return {
+                    memberId: String(c.memberId || '').slice(0, 64),
+                    name: String(c.name || '').slice(0, 100),
+                    gender: c.gender ? String(c.gender).slice(0, 20) : '',
+                    division: ['成人', '兒童', '長者'].indexOf(c.division) >= 0 ? c.division : '成人',
+                    currentRank: String(c.currentRank || '白帶').slice(0, 30),
+                    currentTitle: String(c.currentTitle || '10級').slice(0, 40),
+                    targetRank: String(c.targetRank || '黃帶').slice(0, 30),
+                    targetTitle: String(c.targetTitle || '9級').slice(0, 40),
+                    isSkip: Boolean(calc.isSkip),
+                    kihon: toNumOrNull(c.kihon, 40),
+                    kata: toNumOrNull(c.kata, 35),
+                    kumite: toNumOrNull(c.kumite, 30),
+                    fitness: toNumOrNull(c.fitness, 20),
+                    deduction: toNumOrNull(c.deduction, 100),
+                    deductionReason: String(c.deductionReason || '').slice(0, 300),
+                    ethicsViolation: Boolean(c.ethicsViolation),
+                    totalScore: calc.total,
+                    result: res,
+                    comment: String(c.comment || '').slice(0, 1000),
+                    applied: Boolean(c.applied),
+                    appliedAt: c.appliedAt || null,
+                    appliedAchId: c.appliedAchId || null
+                };
+            });
+            return {
+                id: String(exam.id).slice(0, 64),
+                title: String(exam.title || '升級審查').trim().slice(0, 120),
+                date: exam.date || new Date().toISOString().slice(0, 10),
+                examiner: String(exam.examiner || '').slice(0, 100),
+                location: String(exam.location || '').slice(0, 120),
+                status: exam.status === 'completed' ? 'completed' : 'draft',
+                candidates: cands,
+                createdAt: exam.createdAt || new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
+        }
+
+        window.saveCurrentExamCloud = function(showToast) {
+            if (userRole !== 'coach') return;
+            var exam = getCurrentExam();
+            if (!exam) return;
+            var clean = sanitizeExamForCloud(exam);
+            exam.updatedAt = clean.updatedAt;
+            setLocalData("gradingExams", gradingExams);
+            if (!isCloudEnabled) {
+                if (showToast) showDojoAlert("已儲存到本機（離線模式）。", "已儲存", true);
+                return;
+            }
+            db.collection("gradingExams").doc(clean.id).set(clean)
+                .then(function() {
+                    if (showToast) showDojoAlert("已同步考期評分進度到雲端！", "儲存成功", true);
+                })
+                .catch(function(err) {
+                    console.warn('[gradingExams save]', err);
+                    if (showToast) showDojoAlert("雲端儲存失敗：" + (err.message || err), "錯誤", false);
+                });
+        };
+
+        function scheduleExamAutoSave() {
+            setLocalData("gradingExams", gradingExams);
+            if (examAutoSaveTimer) clearTimeout(examAutoSaveTimer);
+            examAutoSaveTimer = setTimeout(function() {
+                saveCurrentExamCloud(false);
+            }, 900);
+        }
+
+        window.selectGradingExam = function(id) {
+            currentExamId = id;
+            renderGradingSession();
+        };
+
+        window.openCreateExamModal = function() {
+            if (userRole !== 'coach') return;
+            document.getElementById('modalGradingExamTitle').textContent = '新增升級審查考期';
+            document.getElementById('examFormId').value = '';
+            document.getElementById('examFormTitle').value = '';
+            document.getElementById('examFormDate').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('examFormExaminer').value = '';
+            document.getElementById('examFormLocation').value = '';
+            var dl = document.getElementById('examLocationOptions');
+            if (dl) dl.innerHTML = (locations || []).map(function(l) { return '<option value="' + examEsc(l.name) + '"></option>'; }).join('');
+            var modal = document.getElementById('modalGradingExam');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+        };
+
+        window.openEditExamMetaModal = function() {
+            var exam = getCurrentExam();
+            if (!exam || userRole !== 'coach') return;
+            document.getElementById('modalGradingExamTitle').textContent = '編輯考期資料';
+            document.getElementById('examFormId').value = exam.id;
+            document.getElementById('examFormTitle').value = exam.title || '';
+            document.getElementById('examFormDate').value = exam.date || new Date().toISOString().slice(0, 10);
+            document.getElementById('examFormExaminer').value = exam.examiner || '';
+            document.getElementById('examFormLocation').value = exam.location || '';
+            var dl = document.getElementById('examLocationOptions');
+            if (dl) dl.innerHTML = (locations || []).map(function(l) { return '<option value="' + examEsc(l.name) + '"></option>'; }).join('');
+            var modal = document.getElementById('modalGradingExam');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+        };
+
+        window.saveExamMetaForm = function(e) {
+            e.preventDefault();
+            if (userRole !== 'coach') return;
+            var id = document.getElementById('examFormId').value;
+            var title = document.getElementById('examFormTitle').value.trim();
+            var date = document.getElementById('examFormDate').value;
+            var examiner = document.getElementById('examFormExaminer').value.trim();
+            var location = document.getElementById('examFormLocation').value.trim();
+            if (!title || !date) { showDojoAlert("請填寫考期名稱及日期。", "提示", false); return; }
+
+            if (id) {
+                var ex = gradingExams.find(function(x) { return x.id === id; });
+                if (ex) {
+                    ex.title = title; ex.date = date; ex.examiner = examiner; ex.location = location;
+                    ex.updatedAt = new Date().toISOString();
+                    currentExamId = ex.id;
+                }
+            } else {
+                var newExam = {
+                    id: 'ex_' + Date.now(),
+                    title: title,
+                    date: date,
+                    examiner: examiner,
+                    location: location,
+                    status: 'draft',
+                    candidates: [],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                gradingExams.unshift(newExam);
+                currentExamId = newExam.id;
+            }
+            closeModal('modalGradingExam');
+            saveCurrentExamCloud(false);
+            renderGradingSession();
+        };
+
+        window.deleteCurrentExam = function() {
+            var exam = getCurrentExam();
+            if (!exam || userRole !== 'coach') return;
+            showDojoConfirm('確定刪除考期「' + exam.title + '」？（已發佈到學員歷程同門人級別嘅資料唔會被還原）', '刪除考期確認').then(function(ok) {
+                if (!ok) return;
+                var delId = exam.id;
+                gradingExams = gradingExams.filter(function(x) { return x.id !== delId; });
+                currentExamId = gradingExams.length > 0 ? gradingExams[0].id : '';
+                setLocalData("gradingExams", gradingExams);
+                if (isCloudEnabled) db.collection("gradingExams").doc(delId).delete().catch(function(e) { console.warn(e); });
+                renderGradingSession();
+            });
+        };
+
+        var pickedCandidateIds = {};
+        window.openAddCandidatesModal = function() {
+            var exam = getCurrentExam();
+            if (!exam || userRole !== 'coach') return;
+            pickedCandidateIds = {};
+            var search = document.getElementById('examCandidateSearch');
+            if (search) search.value = '';
+            renderAddCandidatesList();
+            var modal = document.getElementById('modalExamAddCandidates');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+        };
+
+        window.renderAddCandidatesList = function() {
+            var exam = getCurrentExam();
+            var listEl = document.getElementById('examCandidatePickList');
+            if (!exam || !listEl) return;
+            var q = (document.getElementById('examCandidateSearch').value || '').trim().toLowerCase();
+            var existing = {};
+            (exam.candidates || []).forEach(function(c) { existing[c.memberId] = true; });
+            var avail = members.filter(function(m) {
+                if (m.status === 'pending') return false;
+                if (q && (m.name || '').toLowerCase().indexOf(q) < 0 && (m.rank || '').toLowerCase().indexOf(q) < 0) return false;
+                return true;
+            }).sort(function(a, b) { return getRankWeight(a.rank, a.title, a.role) - getRankWeight(b.rank, b.title, b.role); });
+
+            listEl.innerHTML = avail.map(function(m) {
+                var already = !!existing[m.id];
+                var checked = !!pickedCandidateIds[m.id];
+                var curIdx = findGradeIdx(m.rank, m.title);
+                var nextG = GRADE_LADDER[Math.min(GRADE_LADDER.length - 1, curIdx + 1)];
+                var curLabel = (m.rank === '白帶') ? '白帶 10級' : (m.rank + ' ' + (m.title || ''));
+                return '<label class="flex items-center justify-between gap-2 p-2 rounded-lg border ' + (already ? 'bg-stone-100 border-stone-200 opacity-55' : 'bg-white border-stone-200 hover:border-dojo-gold cursor-pointer') + '">' +
+                    '<div class="flex items-center gap-2 min-w-0">' +
+                    '<input type="checkbox" ' + (already ? 'disabled ' : '') + (checked ? 'checked ' : '') + 'onchange="togglePickCandidate(\'' + examEsc(m.id) + '\', this.checked)" class="w-4 h-4 accent-amber-600">' +
+                    '<span class="font-bold text-stone-800 truncate">' + examEsc(m.name) + '</span>' +
+                    '<span class="text-[10px] px-1.5 py-0.5 rounded ' + getBeltBadgeClass(m.rank) + '">' + examEsc(curLabel) + '</span>' +
+                    '</div>' +
+                    '<span class="text-[11px] text-stone-500 shrink-0">' + (already ? '已加入' : '→ ' + nextG.rank + ' ' + nextG.title) + '</span>' +
+                    '</label>';
+            }).join('') || '<p class="text-center text-xs text-stone-400 py-4">找不到符合條件嘅門人</p>';
+
+            var cnt = Object.keys(pickedCandidateIds).filter(function(k) { return pickedCandidateIds[k]; }).length;
+            var cntEl = document.getElementById('examCandidatePickCount');
+            if (cntEl) cntEl.textContent = '已選 ' + cnt + ' 人';
+        };
+
+        window.togglePickCandidate = function(id, checked) {
+            if (checked) pickedCandidateIds[id] = true;
+            else delete pickedCandidateIds[id];
+            var cnt = Object.keys(pickedCandidateIds).length;
+            var cntEl = document.getElementById('examCandidatePickCount');
+            if (cntEl) cntEl.textContent = '已選 ' + cnt + ' 人';
+        };
+
+        window.toggleSelectAllCandidates = function(selectAll) {
+            var exam = getCurrentExam();
+            if (!exam) return;
+            var existing = {};
+            (exam.candidates || []).forEach(function(c) { existing[c.memberId] = true; });
+            var q = (document.getElementById('examCandidateSearch').value || '').trim().toLowerCase();
+            if (!selectAll) {
+                pickedCandidateIds = {};
+            } else {
+                members.forEach(function(m) {
+                    if (m.status === 'pending' || existing[m.id]) return;
+                    if (q && (m.name || '').toLowerCase().indexOf(q) < 0 && (m.rank || '').toLowerCase().indexOf(q) < 0) return;
+                    pickedCandidateIds[m.id] = true;
+                });
+            }
+            renderAddCandidatesList();
+        };
+
+        window.confirmAddCandidates = function() {
+            var exam = getCurrentExam();
+            if (!exam) return;
+            var existing = {};
+            exam.candidates = exam.candidates || [];
+            exam.candidates.forEach(function(c) { existing[c.memberId] = true; });
+            var added = 0;
+            Object.keys(pickedCandidateIds).forEach(function(mid) {
+                if (existing[mid]) return;
+                var m = members.find(function(x) { return x.id === mid; });
+                if (!m) return;
+                var curIdx = findGradeIdx(m.rank, m.title);
+                var curGrade = GRADE_LADDER[curIdx] || GRADE_LADDER[0];
+                var nextIdx = Math.min(GRADE_LADDER.length - 1, curIdx + 1);
+                var nextGrade = GRADE_LADDER[nextIdx];
+                exam.candidates.push({
+                    memberId: m.id,
+                    name: m.name,
+                    gender: m.gender || '',
+                    division: '成人',
+                    currentRank: curGrade.rank,
+                    currentTitle: curGrade.title,
+                    targetRank: nextGrade.rank,
+                    targetTitle: nextGrade.title,
+                    isSkip: false,
+                    kihon: null,
+                    kata: null,
+                    kumite: null,
+                    fitness: null,
+                    deduction: 0,
+                    deductionReason: '',
+                    ethicsViolation: false,
+                    totalScore: null,
+                    result: '未評',
+                    comment: '',
+                    applied: false,
+                    appliedAt: null,
+                    appliedAchId: null
+                });
+                added++;
+            });
+            closeModal('modalExamAddCandidates');
+            if (added > 0) {
+                saveCurrentExamCloud(false);
+                renderGradingSession();
+            }
+        };
+
+        window.updateExamCandidateField = function(idx, field, val) {
+            var exam = getCurrentExam();
+            if (!exam || !exam.candidates || !exam.candidates[idx]) return;
+            var c = exam.candidates[idx];
+            if (field === 'target') {
+                var parts = String(val).split('|');
+                c.targetRank = parts[0];
+                c.targetTitle = parts[1];
+                var st = getStageForGrade(c.targetRank, c.targetTitle);
+                if (c.kihon !== null && Number(c.kihon) > st.weights.kihon) c.kihon = st.weights.kihon;
+                if (c.kata !== null && Number(c.kata) > st.weights.kata) c.kata = st.weights.kata;
+                if (c.kumite !== null && Number(c.kumite) > st.weights.kumite) c.kumite = st.weights.kumite;
+                if (c.fitness !== null && Number(c.fitness) > st.weights.fitness) c.fitness = st.weights.fitness;
+            } else if (field === 'kihon' || field === 'kata' || field === 'kumite' || field === 'fitness' || field === 'deduction') {
+                c[field] = (val === '' || val === null) ? null : Number(val);
+            } else if (field === 'ethicsViolation') {
+                c.ethicsViolation = !!val;
+            } else {
+                c[field] = val;
+            }
+
+            // Recompute total & auto-result unless coach manually picked '補考'
+            var calc = computeExamCandidate(c);
+            c.isSkip = calc.isSkip;
+            c.totalScore = calc.total;
+            if (field !== 'result' && (c.result !== '補考' || c.ethicsViolation)) {
+                c.result = calc.suggested;
+            }
+
+            scheduleExamAutoSave();
+            if (field === 'target' || field === 'division' || field === 'ethicsViolation' || field === 'result') {
+                renderGradingSession();
+            } else {
+                // Lightweight inline DOM update so typing never loses focus
+                refreshExamSummaryBar(exam);
+                refreshCandidateComputedUI(idx, c, calc);
+            }
+        };
+
+        window.quickSkipCandidate = function(idx) {
+            var exam = getCurrentExam();
+            if (!exam || !exam.candidates || !exam.candidates[idx]) return;
+            var c = exam.candidates[idx];
+            var curIdx = findGradeIdx(c.currentRank, c.currentTitle);
+            var skipIdx = Math.min(GRADE_LADDER.length - 1, curIdx + 2);
+            var sg = GRADE_LADDER[skipIdx];
+            c.targetRank = sg.rank;
+            c.targetTitle = sg.title;
+            var calc = computeExamCandidate(c);
+            c.isSkip = calc.isSkip;
+            c.totalScore = calc.total;
+            c.result = calc.suggested;
+            saveCurrentExamCloud(false);
+            renderGradingSession();
+        };
+
+        window.appendExamCommentTag = function(idx, tag) {
+            var exam = getCurrentExam();
+            if (!exam || !exam.candidates || !exam.candidates[idx]) return;
+            var c = exam.candidates[idx];
+            var cur = (c.comment || '').trim();
+            if (cur.indexOf(tag) >= 0) return;
+            c.comment = cur ? (cur + '、' + tag) : tag;
+            var ta = document.getElementById('examComment_' + idx);
+            if (ta) ta.value = c.comment;
+            scheduleExamAutoSave();
+        };
+
+        window.removeExamCandidate = function(idx) {
+            var exam = getCurrentExam();
+            if (!exam || !exam.candidates || !exam.candidates[idx]) return;
+            var c = exam.candidates[idx];
+            showDojoConfirm('確定從今次考試移除「' + c.name + '」？', '移除考生').then(function(ok) {
+                if (!ok) return;
+                exam.candidates.splice(idx, 1);
+                saveCurrentExamCloud(false);
+                renderGradingSession();
+            });
+        };
+
+        function getResultBadgeClass(res, isSkip) {
+            if (res === '優秀') return isSkip ? 'bg-amber-500 text-stone-950 border border-amber-600' : 'bg-amber-100 text-amber-900 border border-amber-300';
+            if (res === '合格') return 'bg-emerald-100 text-emerald-900 border border-emerald-300';
+            if (res === '補考') return 'bg-sky-100 text-sky-900 border border-sky-300';
+            if (res === '不合格') return 'bg-red-100 text-red-800 border border-red-300';
+            return 'bg-stone-100 text-stone-500 border border-stone-200';
+        }
+
+        function refreshCandidateComputedUI(idx, c, calc) {
+            var totalEl = document.getElementById('examTotal_' + idx);
+            if (totalEl) totalEl.textContent = (calc.total !== null ? calc.total : '—') + ' 分';
+            var badgeEl = document.getElementById('examResBadge_' + idx);
+            if (badgeEl) {
+                badgeEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold ' + getResultBadgeClass(c.result, calc.isSkip);
+                badgeEl.textContent = c.result + (calc.isSkip && (c.result === '合格' || c.result === '優秀') ? ' · 跳級' : '');
+            }
+            var selEl = document.getElementById('examResSel_' + idx);
+            if (selEl && selEl.value !== c.result) selEl.value = c.result;
+            var skipBox = document.getElementById('examSkipCallout_' + idx);
+            if (skipBox) skipBox.classList.toggle('hidden', !calc.canSkipMore);
+        }
+
+        function refreshExamSummaryBar(exam) {
+            var el = document.getElementById('examSummaryStats');
+            if (!el || !exam) return;
+            var cands = exam.candidates || [];
+            var total = cands.length, scored = 0, passed = 0, excl = 0, skipReady = 0, fail = 0, applied = 0;
+            cands.forEach(function(c) {
+                var calc = computeExamCandidate(c);
+                if (calc.hasAny || c.ethicsViolation) scored++;
+                if (c.result === '合格') passed++;
+                if (c.result === '優秀') excl++;
+                if (calc.total !== null && calc.total >= 90 && !c.ethicsViolation) skipReady++;
+                if (c.result === '補考' || c.result === '不合格') fail++;
+                if (c.applied) applied++;
+            });
+            el.innerHTML =
+                '<span class="px-2.5 py-1 rounded-full bg-stone-800 text-stone-200">考生 <b>' + total + '</b></span>' +
+                '<span class="px-2.5 py-1 rounded-full bg-stone-800 text-sky-300">已評 <b>' + scored + '</b></span>' +
+                '<span class="px-2.5 py-1 rounded-full bg-emerald-900/70 text-emerald-300">合格 <b>' + passed + '</b></span>' +
+                '<span class="px-2.5 py-1 rounded-full bg-amber-900/70 text-amber-300">優秀 <b>' + excl + '</b></span>' +
+                '<span class="px-2.5 py-1 rounded-full bg-dojo-gold text-dojo-black font-bold">90+可跳級 ' + skipReady + '</span>' +
+                '<span class="px-2.5 py-1 rounded-full bg-red-900/70 text-red-200">補考/不合格 <b>' + fail + '</b></span>' +
+                '<span class="px-2.5 py-1 rounded-full bg-stone-700 text-stone-300">已同步 <b>' + applied + '</b></span>';
+        }
+
+        window.renderGradingSession = function() {
+            var sel = document.getElementById('examSessionSelect');
+            var metaBanner = document.getElementById('examMetaBanner');
+            var emptyState = document.getElementById('examEmptyState');
+            var actionBar = document.getElementById('examActionBar');
+            var container = document.getElementById('examCandidatesContainer');
+            var btnEdit = document.getElementById('btnEditExamMeta');
+            var btnDel = document.getElementById('btnDeleteExam');
+            var printMeta = document.getElementById('examPrintMeta');
+            if (!sel || !container) return;
+
+            if (gradingExams.length === 0) {
+                sel.innerHTML = '<option value="">— 尚未建立考期 —</option>';
+                if (metaBanner) metaBanner.classList.add('hidden');
+                if (emptyState) emptyState.classList.remove('hidden');
+                if (actionBar) actionBar.classList.add('hidden');
+                if (btnEdit) btnEdit.classList.add('hidden');
+                if (btnDel) btnDel.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+
+            if (!currentExamId || !gradingExams.some(function(x) { return x.id === currentExamId; })) {
+                currentExamId = gradingExams[0].id;
+            }
+
+            sel.innerHTML = gradingExams.map(function(ex) {
+                var cnt = (ex.candidates || []).length;
+                return '<option value="' + examEsc(ex.id) + '" ' + (ex.id === currentExamId ? 'selected' : '') + '>' + examEsc(ex.date + ' · ' + ex.title) + ' (' + cnt + '人)</option>';
+            }).join('');
+
+            var exam = getCurrentExam();
+            if (!exam) return;
+
+            if (emptyState) emptyState.classList.add('hidden');
+            if (actionBar) actionBar.classList.remove('hidden');
+            if (btnEdit) btnEdit.classList.remove('hidden');
+            if (btnDel) btnDel.classList.remove('hidden');
+
+            if (metaBanner) {
+                metaBanner.classList.remove('hidden');
+                metaBanner.classList.add('flex');
+                metaBanner.innerHTML =
+                    '<span><i class="fa-regular fa-calendar mr-1 text-dojo-red"></i><b>日期：</b>' + examEsc(exam.date) + '</span>' +
+                    '<span><i class="fa-solid fa-user-tie mr-1 text-dojo-red"></i><b>主考官：</b>' + examEsc(exam.examiner || '未填寫') + '</span>' +
+                    '<span><i class="fa-solid fa-location-dot mr-1 text-dojo-red"></i><b>地點：</b>' + examEsc(exam.location || '未填寫') + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ' + (exam.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') + '">' + (exam.status === 'completed' ? '已發佈' : '評分中') + '</span>';
+            }
+            if (printMeta) {
+                printMeta.textContent = '考期：' + exam.title + '　｜　日期：' + exam.date + '　｜　主考官：' + (exam.examiner || '—') + '　｜　地點：' + (exam.location || '—');
+            }
+
+            refreshExamSummaryBar(exam);
+
+            var cands = exam.candidates || [];
+            if (cands.length === 0) {
+                container.innerHTML = '<div class="bg-white p-8 rounded-xl border border-dashed border-stone-300 text-center space-y-2">' +
+                    '<p class="text-sm font-bold text-stone-600">呢個考期仲未加入考生</p>' +
+                    '<button type="button" onclick="openAddCandidatesModal()" class="px-4 py-2 bg-dojo-black text-dojo-gold rounded-lg text-xs font-bold hover:bg-stone-800"><i class="fa-solid fa-user-plus mr-1"></i>由名冊加入考生</button>' +
+                    '</div>';
+                return;
+            }
+
+            container.innerHTML = cands.map(function(c, idx) {
+                var calc = computeExamCandidate(c);
+                var w = calc.stage.weights;
+                var spec = getSpecForTarget(c.targetRank, c.targetTitle);
+                var locked = !!c.applied;
+                var curIdx = calc.curIdx;
+                var skipGrade = GRADE_LADDER[Math.min(GRADE_LADDER.length - 1, curIdx + 2)];
+                var targetOptions = GRADE_LADDER.slice(Math.min(curIdx + 1, GRADE_LADDER.length - 1)).map(function(g, offset) {
+                    var realIdx = Math.min(curIdx + 1, GRADE_LADDER.length - 1) + offset;
+                    var skipTag = (realIdx - curIdx >= 2) ? '（跳級）' : '';
+                    var v = g.rank + '|' + g.title;
+                    var selAttr = (g.rank === c.targetRank && g.title === c.targetTitle) ? ' selected' : '';
+                    return '<option value="' + v + '"' + selAttr + '>' + g.rank + ' · ' + g.title + skipTag + '</option>';
+                }).join('');
+
+                var fitNote = (c.division === '兒童' || c.division === '長者')
+                    ? ' <span class="text-amber-700 font-bold">（' + c.division + '組：酌情 50%–70%）</span>'
+                    : '';
+
+                return '<div class="exam-print-card bg-white rounded-xl shadow-sm border ' + (locked ? 'border-emerald-300 bg-emerald-50/20' : (calc.isSkip ? 'border-amber-400' : 'border-stone-200')) + ' p-4 md:p-5 space-y-3">' +
+                    // Header row
+                    '<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 border-b border-stone-200 pb-3">' +
+                        '<div class="flex flex-wrap items-center gap-2">' +
+                            '<span class="text-xs font-mono font-bold text-stone-400">#' + (idx + 1) + '</span>' +
+                            '<span class="text-base font-bold text-stone-900">' + examEsc(c.name) + '</span>' +
+                            '<span class="text-[11px] px-2 py-0.5 rounded ' + getBeltBadgeClass(c.currentRank) + '">' + examEsc(c.currentRank + ' ' + c.currentTitle) + '</span>' +
+                            '<i class="fa-solid fa-arrow-right text-[10px] text-stone-400"></i>' +
+                            '<select ' + (locked ? 'disabled ' : '') + 'onchange="updateExamCandidateField(' + idx + ', \'target\', this.value)" class="text-xs font-bold px-2 py-1 rounded border border-stone-300 bg-white">' + targetOptions + '</select>' +
+                            '<select ' + (locked ? 'disabled ' : '') + 'onchange="updateExamCandidateField(' + idx + ', \'division\', this.value)" class="text-xs px-2 py-1 rounded border border-stone-300 bg-stone-50">' +
+                                ['成人', '兒童', '長者'].map(function(dv) { return '<option value="' + dv + '"' + (c.division === dv ? ' selected' : '') + '>' + dv + '</option>'; }).join('') +
+                            '</select>' +
+                            (locked ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white"><i class="fa-solid fa-check mr-1"></i>已同步名冊與歷程</span>' : '') +
+                        '</div>' +
+                        '<div class="flex items-center gap-2">' +
+                            '<span id="examTotal_' + idx + '" class="font-mono text-lg font-black text-stone-900">' + (calc.total !== null ? calc.total : '—') + ' 分</span>' +
+                            '<span id="examResBadge_' + idx + '" class="px-2.5 py-1 rounded-full text-xs font-bold ' + getResultBadgeClass(c.result, calc.isSkip) + '">' + examEsc(c.result + (calc.isSkip && (c.result === '合格' || c.result === '優秀') ? ' · 跳級' : '')) + '</span>' +
+                            (!locked ? '<button type="button" onclick="removeExamCandidate(' + idx + ')" class="no-print text-stone-400 hover:text-red-600 px-1.5" title="移除考生"><i class="fa-solid fa-trash-can"></i></button>' : '') +
+                        '</div>' +
+                    '</div>' +
+
+                    // Spec reference strip
+                    '<div class="text-[11px] bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-stone-600 grid md:grid-cols-2 gap-x-4 gap-y-1">' +
+                        '<div><b class="text-stone-800">考核階段：</b>' + calc.stage.name + '（合格 ' + calc.stage.pass + '｜優秀 ' + calc.stage.excellent + '｜90+可跳級）</div>' +
+                        '<div><b class="text-stone-800">體能參考 (男/女)：</b>' + spec.fitness + fitNote + '</div>' +
+                        '<div><b class="text-stone-800">型 (Kata)：</b>' + spec.kata + '</div>' +
+                        '<div><b class="text-stone-800">對打：</b>' + spec.kumite + '</div>' +
+                    '</div>' +
+
+                    // 90+ Skip-grade prompt
+                    '<div id="examSkipCallout_' + idx + '" class="' + (calc.canSkipMore && !locked ? '' : 'hidden ') + 'no-print flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2 text-xs text-amber-950">' +
+                        '<span><i class="fa-solid fa-star text-amber-500 mr-1"></i><b>已達 90 分或以上！</b>符合跳級資格，可由主考官決定維持升級或跳級至 <b>' + skipGrade.rank + ' ' + skipGrade.title + '</b>。</span>' +
+                        '<button type="button" onclick="quickSkipCandidate(' + idx + ')" class="px-3 py-1 rounded-lg bg-amber-500 text-stone-950 font-bold hover:bg-amber-400">設為跳級 → ' + skipGrade.rank + ' ' + skipGrade.title + '</button>' +
+                    '</div>' +
+
+                    // Score Inputs
+                    '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">' +
+                        '<div class="p-2 rounded-lg border border-stone-200 bg-white">' +
+                            '<label class="block font-bold text-stone-600 mb-1">基本功 <span class="text-stone-400">/ ' + w.kihon + '</span></label>' +
+                            '<input type="number" step="0.5" min="0" max="' + w.kihon + '" ' + (locked ? 'disabled ' : '') + 'value="' + (c.kihon !== null && c.kihon !== undefined ? c.kihon : '') + '" oninput="updateExamCandidateField(' + idx + ', \'kihon\', this.value)" class="w-full p-1.5 border border-stone-300 rounded font-mono font-bold text-sm text-center">' +
+                        '</div>' +
+                        '<div class="p-2 rounded-lg border border-stone-200 bg-white">' +
+                            '<label class="block font-bold text-stone-600 mb-1">型 Kata <span class="text-stone-400">/ ' + w.kata + '</span></label>' +
+                            '<input type="number" step="0.5" min="0" max="' + w.kata + '" ' + (locked ? 'disabled ' : '') + 'value="' + (c.kata !== null && c.kata !== undefined ? c.kata : '') + '" oninput="updateExamCandidateField(' + idx + ', \'kata\', this.value)" class="w-full p-1.5 border border-stone-300 rounded font-mono font-bold text-sm text-center">' +
+                        '</div>' +
+                        '<div class="p-2 rounded-lg border border-stone-200 bg-white">' +
+                            '<label class="block font-bold text-stone-600 mb-1">對打 <span class="text-stone-400">/ ' + w.kumite + '</span></label>' +
+                            '<input type="number" step="0.5" min="0" max="' + w.kumite + '" ' + (locked ? 'disabled ' : '') + 'value="' + (c.kumite !== null && c.kumite !== undefined ? c.kumite : '') + '" oninput="updateExamCandidateField(' + idx + ', \'kumite\', this.value)" class="w-full p-1.5 border border-stone-300 rounded font-mono font-bold text-sm text-center">' +
+                        '</div>' +
+                        '<div class="p-2 rounded-lg border border-stone-200 bg-white">' +
+                            '<label class="block font-bold text-stone-600 mb-1">體能意志 <span class="text-stone-400">/ ' + w.fitness + '</span></label>' +
+                            '<input type="number" step="0.5" min="0" max="' + w.fitness + '" ' + (locked ? 'disabled ' : '') + 'value="' + (c.fitness !== null && c.fitness !== undefined ? c.fitness : '') + '" oninput="updateExamCandidateField(' + idx + ', \'fitness\', this.value)" class="w-full p-1.5 border border-stone-300 rounded font-mono font-bold text-sm text-center">' +
+                        '</div>' +
+                        '<div class="p-2 rounded-lg border border-red-200 bg-red-50/40">' +
+                            '<label class="block font-bold text-red-700 mb-1">禮儀扣分 <span class="text-red-400">-</span></label>' +
+                            '<input type="number" step="1" min="0" max="100" ' + (locked ? 'disabled ' : '') + 'value="' + (c.deduction !== null && c.deduction !== undefined ? c.deduction : 0) + '" oninput="updateExamCandidateField(' + idx + ', \'deduction\', this.value)" class="w-full p-1.5 border border-red-200 rounded font-mono font-bold text-sm text-center text-red-700 bg-white">' +
+                        '</div>' +
+                        '<div class="p-2 rounded-lg border border-stone-200 bg-stone-50">' +
+                            '<label class="block font-bold text-stone-600 mb-1">評核結果</label>' +
+                            '<select id="examResSel_' + idx + '" ' + (locked ? 'disabled ' : '') + 'onchange="updateExamCandidateField(' + idx + ', \'result\', this.value)" class="w-full p-1.5 border border-stone-300 rounded text-xs font-bold bg-white">' +
+                                ['未評', '合格', '優秀', '補考', '不合格'].map(function(rs) { return '<option value="' + rs + '"' + (c.result === rs ? ' selected' : '') + '>' + rs + '</option>'; }).join('') +
+                            '</select>' +
+                        '</div>' +
+                    '</div>' +
+
+                    // Deduction reason & Dan ethics violation
+                    '<div class="grid md:grid-cols-2 gap-2.5 text-xs">' +
+                        '<input type="text" ' + (locked ? 'disabled ' : '') + 'maxlength="300" value="' + examEsc(c.deductionReason || '') + '" oninput="updateExamCandidateField(' + idx + ', \'deductionReason\', this.value)" placeholder="扣分原因（如：進出場未行禮 -2、道袍不整 -2）" class="p-2 border border-stone-200 rounded-lg bg-stone-50">' +
+                        '<div class="flex items-center">' +
+                        (calc.stage.key === 'dan'
+                            ? '<label class="inline-flex items-center gap-2 text-red-700 font-bold cursor-pointer"><input type="checkbox" ' + (locked ? 'disabled ' : '') + (c.ethicsViolation ? 'checked ' : '') + 'onchange="updateExamCandidateField(' + idx + ', \'ethicsViolation\', this.checked)" class="w-4 h-4 accent-red-600">嚴重違反武德（黑帶審查直接判不合格）</label>'
+                            : '<span class="text-stone-400">小提示：評語會連同晉級紀錄同步畀學員喺「學員歷程」見到。</span>') +
+                        '</div>' +
+                    '</div>' +
+
+                    // Examiner comment + quick tags
+                    '<div class="space-y-1.5 text-xs">' +
+                        '<textarea id="examComment_' + idx + '" rows="2" ' + (locked ? 'disabled ' : '') + 'maxlength="1000" oninput="updateExamCandidateField(' + idx + ', \'comment\', this.value)" placeholder="考官評語／重點改善事項（例：站架 / 三戰息吹 / 寸止控制 / 氣合精神）" class="w-full p-2 border border-stone-300 rounded-lg">' + examEsc(c.comment || '') + '</textarea>' +
+                        (!locked ? '<div class="no-print flex flex-wrap gap-1.5">' + EXAM_COMMENT_TAGS.map(function(tg) {
+                            return '<button type="button" onclick="appendExamCommentTag(' + idx + ', \'' + tg + '\')" class="exam-tag-chip px-2 py-0.5 rounded-full border border-stone-300 bg-stone-50 text-[11px] text-stone-600">+ ' + tg + '</button>';
+                        }).join('') + '</div>' : '') +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        };
+
+        window.openApplyPromotionsModal = function() {
+            var exam = getCurrentExam();
+            if (!exam || userRole !== 'coach') return;
+            var toApply = (exam.candidates || []).filter(function(c) {
+                return !c.applied && (c.result === '合格' || c.result === '優秀');
+            });
+            var listEl = document.getElementById('examApplyPreviewList');
+            var btn = document.getElementById('btnConfirmApplyPromotions');
+            if (!listEl || !btn) return;
+            if (toApply.length === 0) {
+                listEl.innerHTML = '<p class="text-center text-stone-500 py-6">暫時冇「尚未同步且合格／優秀」嘅考生。</p>';
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'pointer-events-none');
+            } else {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'pointer-events-none');
+                listEl.innerHTML = toApply.map(function(c) {
+                    var calc = computeExamCandidate(c);
+                    var skipLabel = calc.isSkip ? ' <span class="px-1.5 py-0.5 rounded bg-amber-500 text-stone-950 font-bold">跳級</span>' : '';
+                    return '<div class="p-3 rounded-lg bg-stone-50 border border-stone-200 flex flex-col gap-1">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                        '<span class="font-bold text-stone-900">' + examEsc(c.name) + '：' + examEsc(c.currentRank + ' ' + c.currentTitle) + ' → <span class="text-emerald-700">' + examEsc(c.targetRank + ' ' + c.targetTitle) + '</span>' + skipLabel + '</span>' +
+                        '<span class="font-mono font-bold text-stone-800">' + (calc.total !== null ? calc.total : '—') + ' 分（' + c.result + '）</span>' +
+                        '</div>' +
+                        (c.comment ? '<div class="text-[11px] text-stone-600">評語：' + examEsc(c.comment) + '</div>' : '') +
+                        '</div>';
+                }).join('');
+            }
+            var modal = document.getElementById('modalExamApplyPromotions');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+        };
+
+        window.executeApplyPromotions = function() {
+            var exam = getCurrentExam();
+            if (!exam || userRole !== 'coach') return;
+            var appliedCount = 0;
+            var nowTs = Date.now();
+            var nowIso = new Date(nowTs).toISOString();
+
+            (exam.candidates || []).forEach(function(c, idx) {
+                if (c.applied || (c.result !== '合格' && c.result !== '優秀')) return;
+                var calc = computeExamCandidate(c);
+                var achId = 'a_' + nowTs + '_' + idx;
+                var promoTitle = '考核晉升 · ' + c.targetRank + ' ' + c.targetTitle + (calc.isSkip ? '（跳級）' : '');
+                var detailParts = [
+                    '考期：' + exam.title,
+                    '總分：' + (calc.total !== null ? calc.total : '—') + ' 分（' + c.result + (calc.isSkip ? '／跳級' : '') + '）',
+                    '分項：基本功 ' + (c.kihon ?? 0) + ' / 型 ' + (c.kata ?? 0) + ' / 對打 ' + (c.kumite ?? 0) + ' / 體能 ' + (c.fitness ?? 0) + (c.deduction ? ' / 扣分 -' + c.deduction : '')
+                ];
+                if (c.deductionReason) detailParts.push('扣分原因：' + c.deductionReason);
+                if (exam.examiner) detailParts.push('主考官：' + exam.examiner);
+                if (c.comment) detailParts.push('評語：' + c.comment);
+                var notesStr = detailParts.join('\n').slice(0, 2000);
+
+                // 1. Update member rank & title
+                var mIdx = members.findIndex(function(m) { return m.id === c.memberId; });
+                if (mIdx >= 0) {
+                    members[mIdx].rank = c.targetRank;
+                    members[mIdx].title = c.targetTitle;
+                }
+                if (isCloudEnabled) {
+                    db.collection("members").doc(c.memberId).set({
+                        rank: c.targetRank,
+                        title: c.targetTitle
+                    }, { merge: true }).catch(function(e) { console.warn(e); });
+                }
+
+                // 2. Add achievement record (visible to student including examiner comment!)
+                var achObj = {
+                    id: achId,
+                    memberId: c.memberId,
+                    type: '晉級',
+                    title: promoTitle.slice(0, 200),
+                    date: exam.date,
+                    notes: notesStr
+                };
+                achievements.push(achObj);
+                if (isCloudEnabled) {
+                    db.collection("achievements").doc(achId).set(achObj).catch(function(e) { console.warn(e); });
+                }
+
+                // 3. Mark candidate applied inside exam doc
+                c.applied = true;
+                c.appliedAt = nowIso;
+                c.appliedAchId = achId;
+                appliedCount++;
+            });
+
+            if (appliedCount > 0) {
+                exam.status = 'completed';
+                setLocalData("members", members);
+                setLocalData("achievements", achievements);
+                saveCurrentExamCloud(false);
+                renderNafuda();
+                renderMembersList();
+                if (currentMemberId) renderMemberDetail(currentMemberId);
+            }
+            closeModal('modalExamApplyPromotions');
+            renderGradingSession();
+            showDojoAlert('已成功發佈 ' + appliedCount + ' 位考生嘅升級／跳級結果，並同步更新名冊與學員歷程（含考官評語）！', '發佈成功', true);
+        };
+
+        window.exportExamExcel = function() {
+            var exam = getCurrentExam();
+            if (!exam) return;
+            if (typeof XLSX === 'undefined') { showDojoAlert("Excel 匯出庫尚未載入。", "提示", false); return; }
+            var rows = (exam.candidates || []).map(function(c, i) {
+                var calc = computeExamCandidate(c);
+                return {
+                    '序號': i + 1,
+                    '姓名': c.name,
+                    '組別': c.division || '成人',
+                    '原帶色級別': c.currentRank + ' ' + c.currentTitle,
+                    '目標帶色級別': c.targetRank + ' ' + c.targetTitle,
+                    '跳級': calc.isSkip ? '是' : '否',
+                    '基本功': c.kihon ?? '',
+                    '型 (Kata)': c.kata ?? '',
+                    '對打 (Kumite)': c.kumite ?? '',
+                    '體能與意志': c.fitness ?? '',
+                    '禮儀扣分': c.deduction ?? 0,
+                    '扣分原因': c.deductionReason || '',
+                    '最終總分': calc.total ?? '',
+                    '評核結果': c.result,
+                    '已同步名冊': c.applied ? '是' : '否',
+                    '考官評語': c.comment || ''
+                };
+            });
+            var ws = XLSX.utils.json_to_sheet(rows);
+            var wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '升級審查成績');
+            var safeTitle = (exam.date + '_' + exam.title).replace(/[\\/:*?"<>|]/g, '_');
+            XLSX.writeFile(wb, '榮心館_' + safeTitle + '.xlsx');
+        };
+
+        window.printExamSheet = function() {
+            window.print();
         };
 
         /* ===== 榮心館 Google 日曆 ICS → 月格（純 JS，無外部庫） ===== */
