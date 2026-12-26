@@ -190,31 +190,6 @@ service cloud.firestore {
     //   return isAuthenticated() && request.auth.uid == userId;
     // }
 
-    function hasOnlyAllowedFields(data, fields) {
-      return data.keys().hasOnly(fields);
-    }
-
-    function hasRequiredFields(data, fields) {
-      return data.keys().hasAll(fields);
-    }
-
-    function isStringWithLength(val, minLen, maxLen) {
-      return val is string && val.size() >= minLen && val.size() <= maxLen;
-    }
-
-    function isValidOptionalStringOrNull(data, field, minLen, maxLen) {
-      return !(field in data) ||
-             data[field] == null ||
-             isStringWithLength(data[field], minLen, maxLen);
-    }
-
-    function isValidOptionalTimeOrNull(data, field) {
-      return !(field in data) ||
-             data[field] == null ||
-             data[field] is timestamp ||
-             isStringWithLength(data[field], 0, 64);
-    }
-
     function isIdUnchanged(docId) {
       return (!('id' in request.resource.data) || request.resource.data.id == docId) &&
              (!('id' in resource.data) || request.resource.data.get('id', null) == resource.data.id);
@@ -240,86 +215,61 @@ service cloud.firestore {
              val.matches('^(20\\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
     }
 
-    function isValidWeekday(val) {
-      return val in ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
-    }
-
-    function isValidSrc(val) {
-      return val in ['taipo', 'tst', 'direct'];
-    }
-
-    function isValidDifficulty(val) {
-      return val in ['easy', 'normal', 'hard'];
-    }
-
-    function isValidPhotoOrNull(data) {
-      // Live max photo size observed: 44,751 chars; cap at 250,000 (>5x headroom, blocks 1MB bloat).
-      // Reject http:// to avoid mixed-content/insecure URLs.
-      return !('photo' in data) ||
-             data.photo == null ||
-             (data.photo is string &&
-              data.photo.size() <= 250000 &&
-              (data.photo.size() == 0 ||
-               (data.photo.size() >= 11 && data.photo[0:11] == 'data:image/') ||
-               (data.photo.size() >= 8 && data.photo[0:8] == 'https://')));
-    }
-
     function isValidAttendanceRecord(rec) {
-      let recordFields = ['memberId', 'status', 'attitude', 'notes'];
       return rec is map &&
-             rec.keys().hasOnly(recordFields) &&
-             rec.keys().hasAll(['memberId', 'status', 'attitude']) &&
-             isStringWithLength(rec.memberId, 1, 64) &&
+             rec.keys().hasOnly(['memberId', 'status', 'attitude', 'notes']) &&
+             rec.memberId.matches('(?s)^.{1,64}$') &&
              rec.status in ['出席', '請假', '缺席'] &&
              rec.attitude in ['極佳', '良好', '尚可', '需努力'] &&
-             isValidOptionalStringOrNull(rec, 'notes', 0, 500);
-    }
-
-    function isValidOptionalScoreOrNull(data, field, maxVal) {
-      return !(field in data) ||
-             data[field] == null ||
-             ((data[field] is int || data[field] is float) &&
-              data[field] >= 0 &&
-              data[field] <= maxVal);
+             (rec.get('notes', '') == null || rec.get('notes', '').matches('(?s)^.{0,500}$'));
     }
 
     function isValidExamCandidate(c) {
-      let candidateFields = [
-        'memberId', 'name', 'gender', 'division',
-        'currentRank', 'currentTitle', 'targetRank', 'targetTitle',
-        'isSkip', 'kihon', 'kata', 'kumite', 'fitness',
-        'deduction', 'deductionReason', 'ethicsViolation',
-        'totalScore', 'result', 'comment',
-        'applied', 'appliedAt', 'appliedAchId'
-      ];
-      let requiredCandidateFields = [
-        'memberId', 'name', 'currentRank', 'currentTitle', 'targetRank', 'targetTitle'
-      ];
+      // Optimized for Firestore's 1,000 CEL expression evaluation limit (spot-checked twice per exam):
+      // - `(?s)^.{min,max}$` validates string type and length in a single expression (non-strings fail cleanly).
+      // - `math.abs(v - mid) <= mid` validates number type, [0, 2*mid] bounds, and rejects NaN/Inf/non-numbers.
+      // - Required keys are directly accessed without `.get()`, making a separate `hasAll` call redundant.
+      let g = c.get('gender', '');
+      let ki = c.get('kihon', 0);
+      let ka = c.get('kata', 0);
+      let ku = c.get('kumite', 0);
+      let fi = c.get('fitness', 0);
+      let de = c.get('deduction', 0);
+      let ts = c.get('totalScore', 0);
+      let dr = c.get('deductionReason', '');
+      let cm = c.get('comment', '');
+      let aa = c.get('appliedAt', '');
       return c is map &&
-             c.keys().hasOnly(candidateFields) &&
-             c.keys().hasAll(requiredCandidateFields) &&
-             isStringWithLength(c.memberId, 1, 64) &&
-             isStringWithLength(c.name, 1, 100) &&
-             isValidOptionalStringOrNull(c, 'gender', 0, 20) &&
-             (!('division' in c) || c.division in ['成人', '兒童', '長者']) &&
-             isStringWithLength(c.currentRank, 0, 30) &&
-             isStringWithLength(c.currentTitle, 0, 40) &&
-             isStringWithLength(c.targetRank, 1, 30) &&
-             isStringWithLength(c.targetTitle, 1, 40) &&
-             (!('isSkip' in c) || c.isSkip is bool) &&
-             isValidOptionalScoreOrNull(c, 'kihon', 40) &&
-             isValidOptionalScoreOrNull(c, 'kata', 35) &&
-             isValidOptionalScoreOrNull(c, 'kumite', 30) &&
-             isValidOptionalScoreOrNull(c, 'fitness', 20) &&
-             isValidOptionalScoreOrNull(c, 'deduction', 100) &&
-             isValidOptionalStringOrNull(c, 'deductionReason', 0, 300) &&
-             (!('ethicsViolation' in c) || c.ethicsViolation is bool) &&
-             isValidOptionalScoreOrNull(c, 'totalScore', 100) &&
-             (!('result' in c) || c.result in ['未評', '合格', '優秀', '補考', '不合格']) &&
-             isValidOptionalStringOrNull(c, 'comment', 0, 1000) &&
-             (!('applied' in c) || c.applied is bool) &&
-             isValidOptionalTimeOrNull(c, 'appliedAt') &&
-             isValidOptionalStringOrNull(c, 'appliedAchId', 0, 64);
+             c.keys().hasOnly([
+               'memberId', 'name', 'gender', 'division',
+               'currentRank', 'currentTitle', 'targetRank', 'targetTitle',
+               'isSkip', 'kihon', 'kata', 'kumite', 'fitness',
+               'deduction', 'deductionReason', 'ethicsViolation',
+               'totalScore', 'result', 'comment',
+               'applied', 'appliedAt', 'appliedAchId'
+             ]) &&
+             c.memberId.matches('(?s)^.{1,64}$') &&
+             c.name.matches('(?s)^.{1,100}$') &&
+             (g == null || g.matches('(?s)^.{0,20}$')) &&
+             c.get('division', '成人') in ['成人', '兒童', '長者'] &&
+             c.currentRank.matches('(?s)^.{0,30}$') &&
+             c.currentTitle.matches('(?s)^.{0,40}$') &&
+             c.targetRank.matches('(?s)^.{1,30}$') &&
+             c.targetTitle.matches('(?s)^.{1,40}$') &&
+             c.get('isSkip', false) is bool &&
+             (ki == null || math.abs(ki - 20) <= 20) &&
+             (ka == null || math.abs(ka - 17.5) <= 17.5) &&
+             (ku == null || math.abs(ku - 15) <= 15) &&
+             (fi == null || math.abs(fi - 10) <= 10) &&
+             (de == null || math.abs(de - 50) <= 50) &&
+             (dr == null || dr.matches('(?s)^.{0,300}$')) &&
+             c.get('ethicsViolation', false) is bool &&
+             (ts == null || math.abs(ts - 50) <= 50) &&
+             c.get('result', '未評') in ['未評', '合格', '優秀', '補考', '不合格'] &&
+             (cm == null || cm.matches('(?s)^.{0,1000}$')) &&
+             c.get('applied', false) is bool &&
+             (aa == null || aa is timestamp || aa.matches('(?s)^.{0,64}$')) &&
+             (c.get('appliedAchId', '') == null || c.get('appliedAchId', '').matches('(?s)^.{0,64}$'));
     }
 
     // ===============================================================
@@ -327,31 +277,27 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidRhythmPlay(data) {
-      let allowed = ['src', 'difficulty', 'createdAt', 'weekKey'];
-      return hasOnlyAllowedFields(data, allowed) &&
-             hasRequiredFields(data, allowed) &&
-             isValidSrc(data.src) &&
-             isValidDifficulty(data.difficulty) &&
+      return data.keys().hasOnly(['src', 'difficulty', 'createdAt', 'weekKey']) &&
+             data.src in ['taipo', 'tst', 'direct'] &&
+             data.difficulty in ['easy', 'normal', 'hard'] &&
              isValidEpochMs(data.createdAt) &&
              isValidWeekKey(data.weekKey);
     }
 
     function isValidRhythmScore(data) {
-      let allowed = [
-        'name', 'score', 'difficulty', 'belt', 'gender',
-        'isGuest', 'memberId', 'createdAt',
-        'perfect', 'good', 'miss', 'maxCombo',
-        'grade', 'weekKey', 'src'
-      ];
-      return hasOnlyAllowedFields(data, allowed) &&
-             hasRequiredFields(data, allowed) &&
-             isStringWithLength(data.name, 1, 40) &&
+      return data.keys().hasOnly([
+               'name', 'score', 'difficulty', 'belt', 'gender',
+               'isGuest', 'memberId', 'createdAt',
+               'perfect', 'good', 'miss', 'maxCombo',
+               'grade', 'weekKey', 'src'
+             ]) &&
+             data.name.matches('(?s)^.{1,40}$') &&
              data.score is int && data.score >= 0 && data.score <= 100000 &&
-             isValidDifficulty(data.difficulty) &&
+             data.difficulty in ['easy', 'normal', 'hard'] &&
              data.belt in ['white', 'yellow', 'orange', 'green', 'blue', 'brown', 'black'] &&
              data.gender in ['male', 'female'] &&
              data.isGuest is bool &&
-             (data.memberId == null || isStringWithLength(data.memberId, 1, 64)) &&
+             (data.memberId == null || data.memberId.matches('(?s)^.{1,64}$')) &&
              (data.isGuest || data.memberId != null) &&
              isValidEpochMs(data.createdAt) &&
              data.perfect is int && data.perfect >= 0 && data.perfect <= 5000 &&
@@ -361,137 +307,137 @@ service cloud.firestore {
              data.maxCombo <= data.perfect + data.good &&
              data.grade in ['S', 'A', 'B', 'C', 'D'] &&
              isValidWeekKey(data.weekKey) &&
-             isValidSrc(data.src);
+             data.src in ['taipo', 'tst', 'direct'];
     }
 
     function isValidMember(data) {
-      let allowed = [
-        'id', 'name', 'romaName', 'rank', 'title', 'role',
-        'joinDate', 'dob', 'gender', 'fedId', 'pin', 'phone',
-        'emergency', 'experience', 'status', 'photo',
-        'prefDays', 'prefLocations', 'prefLocation', 'badges',
-        'createdAt', 'updatedAt', 'approvedAt'
-      ];
-      let validDays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
-      let validTiers = ['none', 'black', 'bronze', 'silver', 'gold'];
-      let validBadgeIds = [
-        'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'k10', 'k11', 'k12',
-        'ts1', 'ts2', 'ts3', 'ts4',
-        'ke1', 'ke2', 'ke3',
-        'df1', 'df2', 'df3',
-        'cl1', 'cl2',
-        'tm1', 'tm2', 'tm3'
-      ];
-      return hasOnlyAllowedFields(data, allowed) &&
-             hasRequiredFields(data, ['name']) &&
-             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
-             isStringWithLength(data.name, 1, 100) &&
-             isValidOptionalStringOrNull(data, 'romaName', 0, 150) &&
-             isValidOptionalStringOrNull(data, 'rank', 0, 30) &&
-             isValidOptionalStringOrNull(data, 'title', 0, 40) &&
-             isValidOptionalStringOrNull(data, 'role', 0, 30) &&
-             isValidOptionalStringOrNull(data, 'joinDate', 0, 40) &&
-             isValidOptionalStringOrNull(data, 'dob', 0, 40) &&
-             isValidOptionalStringOrNull(data, 'gender', 0, 20) &&
-             isValidOptionalStringOrNull(data, 'fedId', 0, 64) &&
-             isValidOptionalStringOrNull(data, 'pin', 0, 64) &&
-             isValidOptionalStringOrNull(data, 'phone', 0, 40) &&
-             isValidOptionalStringOrNull(data, 'emergency', 0, 150) &&
-             isValidOptionalStringOrNull(data, 'experience', 0, 500) &&
-             (!('status' in data) || data.status == null || data.status in ['active', 'pending']) &&
-             isValidPhotoOrNull(data) &&
-             (!('prefDays' in data) ||
-              data.prefDays == null ||
-              (data.prefDays is list &&
-               data.prefDays.size() <= 7 &&
-               data.prefDays.hasOnly(validDays))) &&
-             (!('prefLocations' in data) ||
-              data.prefLocations == null ||
-              (data.prefLocations is list &&
-               data.prefLocations.size() <= 20 &&
-               (data.prefLocations.size() == 0 ||
-                (isStringWithLength(data.prefLocations[0], 1, 100) &&
-                 isStringWithLength(data.prefLocations[data.prefLocations.size() - 1], 1, 100))))) &&
-             isValidOptionalStringOrNull(data, 'prefLocation', 0, 500) &&
-             (!('badges' in data) ||
-              data.badges == null ||
-              (data.badges is map &&
-               data.badges.size() <= 27 &&
-               data.badges.keys().hasOnly(validBadgeIds) &&
-               data.badges.values().hasOnly(validTiers))) &&
-             isValidOptionalTimeOrNull(data, 'createdAt') &&
-             isValidOptionalTimeOrNull(data, 'updatedAt') &&
-             isValidOptionalTimeOrNull(data, 'approvedAt');
+      // Live max photo size observed: 44,751 chars; cap at 250,000 (>5x headroom, blocks 1MB bloat).
+      // Reject http:// to avoid mixed-content/insecure URLs. Use slice checks (not regex) for photo.
+      let p = data.get('photo', null);
+      let pd = data.get('prefDays', null);
+      let pl = data.get('prefLocations', null);
+      let bg = data.get('badges', null);
+      let ca = data.get('createdAt', '');
+      let ua = data.get('updatedAt', '');
+      let ap = data.get('approvedAt', '');
+      return data.keys().hasOnly([
+               'id', 'name', 'romaName', 'rank', 'title', 'role',
+               'joinDate', 'dob', 'gender', 'fedId', 'pin', 'phone',
+               'emergency', 'experience', 'status', 'photo',
+               'prefDays', 'prefLocations', 'prefLocation', 'badges',
+               'createdAt', 'updatedAt', 'approvedAt'
+             ]) &&
+             (!('id' in data) || data.id == null || data.id.matches('(?s)^.{1,64}$')) &&
+             data.name.matches('(?s)^.{1,100}$') &&
+             (data.get('romaName', '') == null || data.get('romaName', '').matches('(?s)^.{0,150}$')) &&
+             (data.get('rank', '') == null || data.get('rank', '').matches('(?s)^.{0,30}$')) &&
+             (data.get('title', '') == null || data.get('title', '').matches('(?s)^.{0,40}$')) &&
+             (data.get('role', '') == null || data.get('role', '').matches('(?s)^.{0,30}$')) &&
+             (data.get('joinDate', '') == null || data.get('joinDate', '').matches('(?s)^.{0,40}$')) &&
+             (data.get('dob', '') == null || data.get('dob', '').matches('(?s)^.{0,40}$')) &&
+             (data.get('gender', '') == null || data.get('gender', '').matches('(?s)^.{0,20}$')) &&
+             (data.get('fedId', '') == null || data.get('fedId', '').matches('(?s)^.{0,64}$')) &&
+             (data.get('pin', '') == null || data.get('pin', '').matches('(?s)^.{0,64}$')) &&
+             (data.get('phone', '') == null || data.get('phone', '').matches('(?s)^.{0,40}$')) &&
+             (data.get('emergency', '') == null || data.get('emergency', '').matches('(?s)^.{0,150}$')) &&
+             (data.get('experience', '') == null || data.get('experience', '').matches('(?s)^.{0,500}$')) &&
+             data.get('status', null) in [null, 'active', 'pending'] &&
+             (p == null ||
+              (p is string &&
+               p.size() <= 250000 &&
+               (p == '' ||
+                (p.size() >= 8 && (p[0:8] == 'https://' || (p.size() >= 11 && p[0:11] == 'data:image/')))))) &&
+             (pd == null ||
+              (pd is list &&
+               pd.size() <= 7 &&
+               pd.hasOnly(['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日']))) &&
+             (pl == null ||
+              (pl is list &&
+               pl.size() <= 20 &&
+               (pl.size() == 0 ||
+                (pl[0].matches('(?s)^.{1,100}$') &&
+                 (pl.size() == 1 ||
+                  pl[pl.size() - 1].matches('(?s)^.{1,100}$')))))) &&
+             (data.get('prefLocation', '') == null || data.get('prefLocation', '').matches('(?s)^.{0,500}$')) &&
+             (bg == null ||
+              (bg is map &&
+               bg.size() <= 27 &&
+               bg.keys().hasOnly([
+                 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'k10', 'k11', 'k12',
+                 'ts1', 'ts2', 'ts3', 'ts4',
+                 'ke1', 'ke2', 'ke3',
+                 'df1', 'df2', 'df3',
+                 'cl1', 'cl2',
+                 'tm1', 'tm2', 'tm3'
+               ]) &&
+               bg.values().hasOnly(['none', 'black', 'bronze', 'silver', 'gold']))) &&
+             (ca == null || ca is timestamp || ca.matches('(?s)^.{0,64}$')) &&
+             (ua == null || ua is timestamp || ua.matches('(?s)^.{0,64}$')) &&
+             (ap == null || ap is timestamp || ap.matches('(?s)^.{0,64}$'));
     }
 
     function isValidSchedule(data) {
-      let allowed = ['id', 'day', 'time', 'type', 'location', 'coach'];
-      return hasOnlyAllowedFields(data, allowed) &&
-             hasRequiredFields(data, ['day', 'time', 'type', 'location']) &&
-             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
-             isValidWeekday(data.day) &&
-             isStringWithLength(data.time, 1, 40) &&
-             isStringWithLength(data.type, 1, 100) &&
-             isStringWithLength(data.location, 1, 100) &&
-             isValidOptionalStringOrNull(data, 'coach', 0, 100);
+      return data.keys().hasOnly(['id', 'day', 'time', 'type', 'location', 'coach']) &&
+             (!('id' in data) || data.id == null || data.id.matches('(?s)^.{1,64}$')) &&
+             data.day in ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'] &&
+             data.time.matches('(?s)^.{1,40}$') &&
+             data.type.matches('(?s)^.{1,100}$') &&
+             data.location.matches('(?s)^.{1,100}$') &&
+             (data.get('coach', '') == null || data.get('coach', '').matches('(?s)^.{0,100}$'));
     }
 
     function isValidLocation(data) {
-      let allowed = ['id', 'name', 'address', 'desc'];
-      return hasOnlyAllowedFields(data, allowed) &&
-             hasRequiredFields(data, ['name', 'address']) &&
-             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
-             isStringWithLength(data.name, 1, 100) &&
-             isStringWithLength(data.address, 1, 300) &&
-             isValidOptionalStringOrNull(data, 'desc', 0, 200);
+      return data.keys().hasOnly(['id', 'name', 'address', 'desc']) &&
+             (!('id' in data) || data.id == null || data.id.matches('(?s)^.{1,64}$')) &&
+             data.name.matches('(?s)^.{1,100}$') &&
+             data.address.matches('(?s)^.{1,300}$') &&
+             (data.get('desc', '') == null || data.get('desc', '').matches('(?s)^.{0,200}$'));
     }
 
     function isValidAttendance(data) {
-      let allowed = ['id', 'date', 'records'];
-      return hasOnlyAllowedFields(data, allowed) &&
-             hasRequiredFields(data, ['date', 'records']) &&
-             isValidOptionalStringOrNull(data, 'id', 1, 40) &&
+      return data.keys().hasOnly(['id', 'date', 'records']) &&
+             (!('id' in data) || data.id == null || data.id.matches('(?s)^.{1,40}$')) &&
              isValidIsoDate(data.date) &&
              data.records is list &&
              data.records.size() <= 500 &&
              (data.records.size() == 0 ||
               (isValidAttendanceRecord(data.records[0]) &&
-               isValidAttendanceRecord(data.records[data.records.size() - 1])));
+               (data.records.size() == 1 ||
+                isValidAttendanceRecord(data.records[data.records.size() - 1]))));
     }
 
     function isValidAchievement(data) {
-      let allowed = ['id', 'memberId', 'type', 'title', 'date', 'notes'];
-      return hasOnlyAllowedFields(data, allowed) &&
-             hasRequiredFields(data, ['memberId', 'type', 'title', 'date']) &&
-             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
-             isStringWithLength(data.memberId, 1, 64) &&
+      return data.keys().hasOnly(['id', 'memberId', 'type', 'title', 'date', 'notes']) &&
+             (!('id' in data) || data.id == null || data.id.matches('(?s)^.{1,64}$')) &&
+             data.memberId.matches('(?s)^.{1,64}$') &&
              data.type in ['獎項', '里程碑', '晉級', '委任'] &&
-             isStringWithLength(data.title, 1, 200) &&
+             data.title.matches('(?s)^.{1,200}$') &&
              isValidIsoDate(data.date) &&
-             isValidOptionalStringOrNull(data, 'notes', 0, 2000);
+             (data.get('notes', '') == null || (data.get('notes', '') is string && data.get('notes', '').size() <= 2000));
     }
 
     function isValidGradingExam(data) {
-      let allowed = [
-        'id', 'title', 'date', 'examiner', 'location',
-        'status', 'candidates', 'createdAt', 'updatedAt'
-      ];
-      return hasOnlyAllowedFields(data, allowed) &&
-             hasRequiredFields(data, ['title', 'date', 'status', 'candidates']) &&
-             isValidOptionalStringOrNull(data, 'id', 1, 64) &&
-             isStringWithLength(data.title, 1, 120) &&
+      let ca = data.get('createdAt', '');
+      let ua = data.get('updatedAt', '');
+      let cs = data.candidates;
+      return data.keys().hasOnly([
+               'id', 'title', 'date', 'examiner', 'location',
+               'status', 'candidates', 'createdAt', 'updatedAt'
+             ]) &&
+             (!('id' in data) || data.id == null || data.id.matches('(?s)^.{1,64}$')) &&
+             data.title.matches('(?s)^.{1,120}$') &&
              isValidIsoDate(data.date) &&
-             isValidOptionalStringOrNull(data, 'examiner', 0, 100) &&
-             isValidOptionalStringOrNull(data, 'location', 0, 120) &&
+             (data.get('examiner', '') == null || data.get('examiner', '').matches('(?s)^.{0,100}$')) &&
+             (data.get('location', '') == null || data.get('location', '').matches('(?s)^.{0,120}$')) &&
              data.status in ['draft', 'completed'] &&
-             data.candidates is list &&
-             data.candidates.size() <= 200 &&
-             (data.candidates.size() == 0 ||
-              (isValidExamCandidate(data.candidates[0]) &&
-               (data.candidates.size() == 1 ||
-                isValidExamCandidate(data.candidates[data.candidates.size() - 1])))) &&
-             isValidOptionalTimeOrNull(data, 'createdAt') &&
-             isValidOptionalTimeOrNull(data, 'updatedAt');
+             cs is list &&
+             cs.size() <= 200 &&
+             (cs.size() == 0 ||
+              (isValidExamCandidate(cs[0]) &&
+               (cs.size() == 1 ||
+                isValidExamCandidate(cs[cs.size() - 1])))) &&
+             (ca == null || ca is timestamp || ca.matches('(?s)^.{0,64}$')) &&
+             (ua == null || ua is timestamp || ua.matches('(?s)^.{0,64}$'));
     }
 
     // ===============================================================
@@ -518,7 +464,7 @@ service cloud.firestore {
 
     match /members/{memberId} {
       allow read: if true;
-      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+      allow create: if 'id' in request.resource.data &&
                        request.resource.data.id == memberId &&
                        isValidMember(request.resource.data);
       allow update: if isIdUnchanged(memberId) &&
@@ -530,7 +476,7 @@ service cloud.firestore {
 
     match /schedules/{scheduleId} {
       allow read: if true;
-      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+      allow create: if 'id' in request.resource.data &&
                        request.resource.data.id == scheduleId &&
                        isValidSchedule(request.resource.data);
       allow update: if isIdUnchanged(scheduleId) &&
@@ -540,7 +486,7 @@ service cloud.firestore {
 
     match /locations/{locationId} {
       allow read: if true;
-      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+      allow create: if 'id' in request.resource.data &&
                        request.resource.data.id == locationId &&
                        isValidLocation(request.resource.data);
       allow update: if isIdUnchanged(locationId) &&
@@ -550,7 +496,7 @@ service cloud.firestore {
 
     match /attendance/{attendanceId} {
       allow read: if true;
-      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+      allow create: if 'id' in request.resource.data &&
                        request.resource.data.id == attendanceId &&
                        request.resource.data.date == attendanceId &&
                        isValidAttendance(request.resource.data);
@@ -564,7 +510,7 @@ service cloud.firestore {
       allow read: if true;
       // Phase 2: after cleaning 3 orphan legacy docs, add:
       //   && exists(/databases/$(database)/documents/members/$(request.resource.data.memberId))
-      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+      allow create: if 'id' in request.resource.data &&
                        request.resource.data.id == achievementId &&
                        isValidAchievement(request.resource.data);
       allow update: if isIdUnchanged(achievementId) &&
@@ -576,7 +522,7 @@ service cloud.firestore {
 
     match /gradingExams/{examId} {
       allow read: if true;
-      allow create: if hasRequiredFields(request.resource.data, ['id']) &&
+      allow create: if 'id' in request.resource.data &&
                        request.resource.data.id == examId &&
                        isValidGradingExam(request.resource.data);
       allow update: if isIdUnchanged(examId) &&

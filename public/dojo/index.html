@@ -1300,7 +1300,14 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
 
                         <!-- 當前考期統計與按鈕 -->
                         <div id="examActionBar" class="hidden no-print bg-stone-900 text-white p-4 rounded-xl shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                            <div id="examSummaryStats" class="flex flex-wrap gap-2 text-xs"></div>
+                            <div class="space-y-1.5">
+                                <div id="examSummaryStats" class="flex flex-wrap gap-2 text-xs"></div>
+                                <div class="flex items-center gap-2 text-[11px]">
+                                    <button type="button" id="examSaveStatus" onclick="saveCurrentExamCloud(true)" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-800 text-stone-300 hover:bg-stone-700 transition">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-stone-400"></span><span>等待編輯</span>
+                                    </button>
+                                </div>
+                            </div>
                             <div class="flex flex-wrap gap-2">
                                 <button type="button" onclick="openAddCandidatesModal()" class="px-3 py-2 bg-white text-stone-900 rounded-lg text-xs font-bold hover:bg-stone-100">
                                     <i class="fa-solid fa-user-plus mr-1"></i>加入考生
@@ -2513,15 +2520,42 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 }
             }, err => console.warn(err));
 
-            // 6. 升級審查監聽
+            // 6. 升級審查監聽（保護未儲存的本地輸入，避免打分時被覆蓋或失焦）
             db.collection("gradingExams").onSnapshot(function(snapshot) {
-                gradingExams = [];
-                snapshot.forEach(doc => gradingExams.push({ id: doc.id, ...doc.data() }));
+                var incoming = [];
+                snapshot.forEach(doc => incoming.push({ id: doc.id, ...doc.data() }));
+                var isEditingActive = (typeof examDirty !== 'undefined' && examDirty) ||
+                                      (typeof examSaving !== 'undefined' && examSaving);
+                if (isEditingActive && currentExamId) {
+                    var localCur = gradingExams.find(function(x) { return x.id === currentExamId; });
+                    if (localCur) {
+                        var hasCur = false;
+                        incoming = incoming.map(function(item) {
+                            if (item.id === currentExamId) { hasCur = true; return localCur; }
+                            return item;
+                        });
+                        if (!hasCur) incoming.push(localCur);
+                    }
+                }
+                gradingExams = incoming;
                 gradingExams.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
                 setLocalData("gradingExams", gradingExams);
                 if (!currentExamId && gradingExams.length > 0) currentExamId = gradingExams[0].id;
-                if (typeof renderGradingSession === 'function') renderGradingSession();
-            }, err => console.warn('[gradingExams]', err));
+
+                // Don't rebuild scoring inputs while coach is focused inside them
+                var ae = document.activeElement;
+                var typingInExam = ae && ae.closest && ae.closest('#examCandidatesContainer') &&
+                                   (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+                if (!isEditingActive && !typingInExam && typeof renderGradingSession === 'function') {
+                    renderGradingSession();
+                } else if (typeof refreshExamSummaryBar === 'function') {
+                    var curEx = (typeof getCurrentExam === 'function') ? getCurrentExam() : null;
+                    if (curEx) refreshExamSummaryBar(curEx);
+                }
+            }, function(err) {
+                console.warn('[gradingExams]', err);
+                if (typeof setExamSaveStatus === 'function') setExamSaveStatus('error', '雲端讀取失敗');
+            });
 
                         // 5. 考勤監聽
             db.collection("attendance").onSnapshot(function(snapshot) {
@@ -3818,6 +3852,28 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
         var currentExamId = gradingExams.length > 0 ? gradingExams[0].id : '';
         var activeExamSubTab = 'rules';
         var examAutoSaveTimer = null;
+        var examDirty = false;
+        var examSaving = false;
+        var examNeedsResave = false;
+
+        function setExamSaveStatus(state, message) {
+            var el = document.getElementById('examSaveStatus');
+            if (!el) return;
+            var dotCls = 'bg-stone-400', textCls = 'text-stone-300', label = message || '等待編輯';
+            if (state === 'dirty') { dotCls = 'bg-amber-400'; textCls = 'text-amber-300'; label = message || '有未儲存變更…'; }
+            else if (state === 'saving') { dotCls = 'bg-sky-400 animate-pulse'; textCls = 'text-sky-300'; label = message || '正在同步雲端…'; }
+            else if (state === 'saved') {
+                var d = new Date();
+                var hh = String(d.getHours()).padStart(2, '0');
+                var mm = String(d.getMinutes()).padStart(2, '0');
+                var ss = String(d.getSeconds()).padStart(2, '0');
+                dotCls = 'bg-emerald-400'; textCls = 'text-emerald-300';
+                label = message || ('已同步雲端 ' + hh + ':' + mm + ':' + ss);
+            } else if (state === 'offline') { dotCls = 'bg-amber-400'; textCls = 'text-amber-200'; label = message || '已存本機（離線）'; }
+            else if (state === 'error') { dotCls = 'bg-red-500'; textCls = 'text-red-300'; label = message || '雲端儲存失敗（點擊重試）'; }
+            el.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-800 hover:bg-stone-700 transition ' + textCls;
+            el.innerHTML = '<span class="w-1.5 h-1.5 rounded-full ' + dotCls + '"></span><span>' + examEsc(label) + '</span>';
+        }
 
         var GRADING_STAGES = {
             beginner: {
@@ -4135,39 +4191,84 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             };
         }
 
-        window.saveCurrentExamCloud = function(showToast) {
-            if (userRole !== 'coach') return;
-            var exam = getCurrentExam();
-            if (!exam) return;
+        window.saveCurrentExamCloud = function(showToast, targetExam) {
+            if (userRole !== 'coach') return Promise.resolve(false);
+            if (examAutoSaveTimer) { clearTimeout(examAutoSaveTimer); examAutoSaveTimer = null; }
+            var exam = targetExam || getCurrentExam();
+            if (!exam) return Promise.resolve(false);
             var clean = sanitizeExamForCloud(exam);
             exam.updatedAt = clean.updatedAt;
             setLocalData("gradingExams", gradingExams);
             if (!isCloudEnabled) {
+                examDirty = false;
+                setExamSaveStatus('offline');
                 if (showToast) showDojoAlert("已儲存到本機（離線模式）。", "已儲存", true);
-                return;
+                return Promise.resolve(true);
             }
-            db.collection("gradingExams").doc(clean.id).set(clean)
+            if (examSaving) {
+                examNeedsResave = true;
+                return Promise.resolve(true);
+            }
+            examSaving = true;
+            examNeedsResave = false;
+            setExamSaveStatus('saving');
+            return db.collection("gradingExams").doc(clean.id).set(clean)
                 .then(function() {
+                    examSaving = false;
+                    if (examNeedsResave) {
+                        examNeedsResave = false;
+                        return window.saveCurrentExamCloud(false, exam);
+                    }
+                    examDirty = false;
+                    setExamSaveStatus('saved');
                     if (showToast) showDojoAlert("已同步考期評分進度到雲端！", "儲存成功", true);
+                    return true;
                 })
                 .catch(function(err) {
+                    examSaving = false;
+                    examDirty = true;
                     console.warn('[gradingExams save]', err);
-                    if (showToast) showDojoAlert("雲端儲存失敗：" + (err.message || err), "錯誤", false);
+                    var msg = (err && (err.message || err.code)) ? String(err.message || err.code) : '未知錯誤';
+                    setExamSaveStatus('error', '儲存失敗（點擊重試）');
+                    if (showToast) showDojoAlert("雲端儲存失敗：" + msg, "錯誤", false);
+                    return false;
                 });
         };
 
         function scheduleExamAutoSave() {
+            examDirty = true;
             setLocalData("gradingExams", gradingExams);
+            setExamSaveStatus('dirty');
             if (examAutoSaveTimer) clearTimeout(examAutoSaveTimer);
             examAutoSaveTimer = setTimeout(function() {
+                examAutoSaveTimer = null;
                 saveCurrentExamCloud(false);
-            }, 900);
+            }, 650);
         }
 
         window.selectGradingExam = function(id) {
+            if (examDirty && currentExamId && currentExamId !== id) {
+                saveCurrentExamCloud(false, getCurrentExam());
+            }
             currentExamId = id;
             renderGradingSession();
         };
+
+        // Flush pending exam edits when switching away from the app/tab
+        window.addEventListener('beforeunload', function(e) {
+            if (examDirty && userRole === 'coach') {
+                if (examAutoSaveTimer) { clearTimeout(examAutoSaveTimer); examAutoSaveTimer = null; }
+                setLocalData("gradingExams", gradingExams);
+                saveCurrentExamCloud(false);
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+        document.addEventListener('visibilitychange', function() {
+            if (document.visibilityState === 'hidden' && examDirty && userRole === 'coach') {
+                saveCurrentExamCloud(false);
+            }
+        });
 
         window.openCreateExamModal = function() {
             if (userRole !== 'coach') return;
@@ -4231,7 +4332,9 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 currentExamId = newExam.id;
             }
             closeModal('modalGradingExam');
-            saveCurrentExamCloud(false);
+            saveCurrentExamCloud(false).then(function(ok) {
+                if (!ok) showDojoAlert('考期暫時未同步到雲端，請撳「儲存進度」重試。', '同步提示', false);
+            });
             renderGradingSession();
         };
 
@@ -4390,11 +4493,12 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 c[field] = val;
             }
 
-            // Recompute total & auto-result unless coach manually picked '補考'
+            // Recompute total; only auto-update result when score/target/deduction/ethics changes
             var calc = computeExamCandidate(c);
             c.isSkip = calc.isSkip;
             c.totalScore = calc.total;
-            if (field !== 'result' && (c.result !== '補考' || c.ethicsViolation)) {
+            var autoResultFields = ['kihon', 'kata', 'kumite', 'fitness', 'deduction', 'target', 'ethicsViolation'];
+            if (autoResultFields.indexOf(field) >= 0 && (c.result !== '補考' || c.ethicsViolation)) {
                 c.result = calc.suggested;
             }
 
@@ -4548,6 +4652,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             }
 
             refreshExamSummaryBar(exam);
+            if (!examSaving && !examDirty) setExamSaveStatus(isCloudEnabled ? 'saved' : 'offline', isCloudEnabled ? '已同步雲端' : '本機離線');
 
             var cands = exam.candidates || [];
             if (cands.length === 0) {
@@ -4632,7 +4737,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                         '</div>' +
                         '<div class="p-2 rounded-lg border border-red-200 bg-red-50/40">' +
                             '<label class="block font-bold text-red-700 mb-1">禮儀扣分 <span class="text-red-400">-</span></label>' +
-                            '<input type="number" step="1" min="0" max="100" ' + (locked ? 'disabled ' : '') + 'value="' + (c.deduction !== null && c.deduction !== undefined ? c.deduction : 0) + '" oninput="updateExamCandidateField(' + idx + ', \'deduction\', this.value)" class="w-full p-1.5 border border-red-200 rounded font-mono font-bold text-sm text-center text-red-700 bg-white">' +
+                            '<input type="number" step="0.5" min="0" max="100" ' + (locked ? 'disabled ' : '') + 'value="' + (c.deduction !== null && c.deduction !== undefined ? c.deduction : 0) + '" oninput="updateExamCandidateField(' + idx + ', \'deduction\', this.value)" class="w-full p-1.5 border border-red-200 rounded font-mono font-bold text-sm text-center text-red-700 bg-white">' +
                         '</div>' +
                         '<div class="p-2 rounded-lg border border-stone-200 bg-stone-50">' +
                             '<label class="block font-bold text-stone-600 mb-1">評核結果</label>' +
@@ -4698,7 +4803,11 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
         window.executeApplyPromotions = function() {
             var exam = getCurrentExam();
             if (!exam || userRole !== 'coach') return;
-            var appliedCount = 0;
+            var btn = document.getElementById('btnConfirmApplyPromotions');
+            if (btn) { btn.disabled = true; btn.classList.add('opacity-50', 'pointer-events-none'); }
+
+            var appliedItems = [];
+            var writePromises = [];
             var nowTs = Date.now();
             var nowIso = new Date(nowTs).toISOString();
 
@@ -4717,20 +4826,18 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 if (c.comment) detailParts.push('評語：' + c.comment);
                 var notesStr = detailParts.join('\n').slice(0, 2000);
 
-                // 1. Update member rank & title
                 var mIdx = members.findIndex(function(m) { return m.id === c.memberId; });
                 if (mIdx >= 0) {
                     members[mIdx].rank = c.targetRank;
                     members[mIdx].title = c.targetTitle;
                 }
                 if (isCloudEnabled) {
-                    db.collection("members").doc(c.memberId).set({
+                    writePromises.push(db.collection("members").doc(c.memberId).set({
                         rank: c.targetRank,
                         title: c.targetTitle
-                    }, { merge: true }).catch(function(e) { console.warn(e); });
+                    }, { merge: true }));
                 }
 
-                // 2. Add achievement record (visible to student including examiner comment!)
                 var achObj = {
                     id: achId,
                     memberId: c.memberId,
@@ -4741,33 +4848,56 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 };
                 achievements.push(achObj);
                 if (isCloudEnabled) {
-                    db.collection("achievements").doc(achId).set(achObj).catch(function(e) { console.warn(e); });
+                    writePromises.push(db.collection("achievements").doc(achId).set(achObj));
                 }
 
-                // 3. Mark candidate applied inside exam doc
+                appliedItems.push({ c: c, achId: achId });
                 c.applied = true;
                 c.appliedAt = nowIso;
                 c.appliedAchId = achId;
-                appliedCount++;
             });
 
-            if (appliedCount > 0) {
-                exam.status = 'completed';
-                setLocalData("members", members);
-                setLocalData("achievements", achievements);
-                saveCurrentExamCloud(false);
-                renderNafuda();
-                renderMembersList();
-                if (currentMemberId) renderMemberDetail(currentMemberId);
+            var finalizeUI = function() {
+                if (btn) { btn.disabled = false; btn.classList.remove('opacity-50', 'pointer-events-none'); }
+                closeModal('modalExamApplyPromotions');
+                renderGradingSession();
+            };
+
+            if (appliedItems.length === 0) {
+                finalizeUI();
+                return;
             }
-            closeModal('modalExamApplyPromotions');
-            renderGradingSession();
-            showDojoAlert('已成功發佈 ' + appliedCount + ' 位考生嘅升級／跳級結果，並同步更新名冊與學員歷程（含考官評語）！', '發佈成功', true);
+
+            exam.status = 'completed';
+            setLocalData("members", members);
+            setLocalData("achievements", achievements);
+            renderNafuda();
+            renderMembersList();
+            if (currentMemberId) renderMemberDetail(currentMemberId);
+
+            Promise.all(writePromises)
+                .then(function() {
+                    return saveCurrentExamCloud(false, exam);
+                })
+                .then(function(examSaved) {
+                    finalizeUI();
+                    if (examSaved) {
+                        showDojoAlert('已成功發佈 ' + appliedItems.length + ' 位考生嘅升級／跳級結果，並同步更新名冊與學員歷程（含考官評語）！', '發佈成功', true);
+                    } else {
+                        showDojoAlert('門人級別與學員歷程已更新，但考期同步狀態失敗，請撳「儲存進度」重試。', '部分成功', false);
+                    }
+                })
+                .catch(function(err) {
+                    console.warn('[applyPromotions]', err);
+                    finalizeUI();
+                    showDojoAlert('雲端同步失敗：' + (err.message || err) + '。請檢查網絡或稍後再試。', '發佈失敗', false);
+                });
         };
 
         window.exportExamExcel = function() {
             var exam = getCurrentExam();
             if (!exam) return;
+            if (examDirty) saveCurrentExamCloud(false, exam);
             if (typeof XLSX === 'undefined') { showDojoAlert("Excel 匯出庫尚未載入。", "提示", false); return; }
             var rows = (exam.candidates || []).map(function(c, i) {
                 var calc = computeExamCandidate(c);
