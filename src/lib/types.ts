@@ -59,6 +59,7 @@ export type BoardEntry = {
 }
 
 export const DOJO_URL = '/dojo/'
+export const KATA_FLOW_URL = 'https://kata-flow.ogkk-hk.org'
 
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   easy: '簡單',

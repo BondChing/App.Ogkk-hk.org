@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { GateArt } from '../components/GateArt'
 import { PortraitShell } from '../components/PortraitShell'
 import { unlockAudio } from '../lib/audio'
-import { DOJO_URL, GATE_ART } from '../lib/types'
+import { DOJO_URL, GATE_ART, KATA_FLOW_URL } from '../lib/types'
 
 function zoneStyle(zone: { x: number; y: number; w: number; h: number }) {
   return {
@@ -22,6 +22,11 @@ export function GateScreen() {
     window.location.assign(DOJO_URL)
   }
 
+  function openKataFlow() {
+    void unlockAudio()
+    window.location.assign(KATA_FLOW_URL)
+  }
+
   function openDrill() {
     void unlockAudio()
     navigate('/drill')
@@ -29,7 +34,7 @@ export function GateScreen() {
 
   return (
     <PortraitShell>
-      <GateArt />
+      <GateArt onOpenDrill={openDrill} />
 
       <a
         href={DOJO_URL}
@@ -44,15 +49,18 @@ export function GateScreen() {
         <span className="sr-only">道場錄</span>
       </a>
 
-      <button
-        type="button"
-        aria-label="30秒小修煉"
-        className="absolute z-10 cursor-pointer rounded-sm bg-transparent transition hover:bg-navy/10 active:bg-navy/20"
+      <a
+        href={KATA_FLOW_URL}
+        aria-label="KataFlow AI 型力學分析"
+        className="absolute z-10 rounded-sm bg-transparent transition hover:bg-navy/10 active:bg-navy/20"
         style={zoneStyle(GATE_ART.right)}
-        onClick={openDrill}
+        onClick={(event) => {
+          event.preventDefault()
+          openKataFlow()
+        }}
       >
-        <span className="sr-only">30秒小修煉</span>
-      </button>
+        <span className="sr-only">KataFlow AI 型力學分析</span>
+      </a>
     </PortraitShell>
   )
 }
