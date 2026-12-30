@@ -30,7 +30,9 @@ service cloud.firestore {
     //      `fedId`, `pin`) and is publicly readable/writable without
     //      Firebase Auth. `pin` is currently stored in plaintext in the doc.
     //   2. `schedules`, `locations`, `attendance`, `achievements`, and
-    //      `gradingExams` are writable/deletable without coach authentication.
+    //      `gradingExams` are writable/deletable without coach authentication;
+    //      `kataSubmissions` updates are writable without coach authentication
+    //      (`kataSubmissions` deletes are blocked).
     //   3. Role/rank/title/status fields on `members` can be modified by
     //      any client until server-verified identity is introduced.
     //   4. Phase 2 migration plan:
@@ -41,7 +43,9 @@ service cloud.firestore {
     //        `members_private` (dob, phone, emergency, fedId, authUid;
     //        remove plaintext `pin` entirely).
     //      - Gate writes on `schedules`/`locations`/`attendance`/`gradingExams`
-    //        to `isCoach()`, and `members_private`/`achievements` to owner or `isCoach()`.
+    //        to `isCoach()`, `kataSubmissions` updates (approvals/returns) and
+    //        deletes to `isCoach()`, and `members_private`/`achievements` to
+    //        owner or `isCoach()`.
     //      - Uncomment and enforce `isAuthenticated()` / `isCoach()` checks below.
     //
     // Collection: rhythmPlays
@@ -172,6 +176,39 @@ service cloud.firestore {
     //       - appliedAchId: string (0..64 chars) | null (optional)
     //   - createdAt: string (0..64 chars) | timestamp | null (optional, immutable on update)
     //   - updatedAt: string (0..64 chars) | timestamp | null (optional)
+    //
+    // Collection: kataSubmissions (Phase 1 transitional)
+    // Document ID: submissionId (matches id field)
+    // Access: public read, pending-only create (no pre-populated review fields),
+    //         5-field review-only update, no delete
+    // Fields:
+    //   - id: string (required, 1..64 chars, matches docId, immutable)
+    //   - shareCode: string (required, 1..32 chars, immutable)
+    //   - memberId: string (required, 0..64 chars, empty allowed for guest, immutable)
+    //   - memberName: string (required, 1..100 chars, immutable)
+    //   - memberRank: string (0..40 chars) | null (optional, immutable)
+    //   - kataId: string (required, immutable) - kata ID enum (12 Goju-Ryu katas, paired 1:1 with badgeId)
+    //   - kataZhTitle: string (required, 1..40 chars, immutable)
+    //   - submittedAt: string (required, 15..40 chars, ISO-8601 YYYY-MM-DDT..., immutable)
+    //   - totalScore: int | float (required, 5.0..10.0, immutable; confidence-weighted WKF 2026 score)
+    //   - technicalScore: int | float (required, 0..7.0, immutable; unweighted 70% reference split)
+    //   - athleticScore: int | float (required, 0..3.0, immutable; unweighted 30% reference split)
+    //   - wkfBandLabel: string (required, 1..20 chars, immutable)
+    //   - stancePassRate: int (required, 0..100, immutable)
+    //   - maxSpeedMps: int | float (required, 0..40.0, immutable)
+    //   - avgBalance: int (required, 0..100, immutable)
+    //   - topFaultsJson: string (required, 0..600 chars, immutable)
+    //   - coachSummaryText: string (required, 0..1500 chars, immutable)
+    //   - coachNotesJson: string (required, 0..4000 chars, immutable)
+    //   - badgeId: string (required, immutable) - 'k1'..'k12' (paired 1:1 with kataId)
+    //   - currentBadgeTier: string (required, immutable) - 'none'|'black'|'bronze'|'silver'|'gold'
+    //   - suggestedBadgeTier: string (required, immutable) - 'none'|'black'|'bronze'|'silver'|'gold'
+    //   - potentialGainG: int (required, 0..160, immutable)
+    //   - status: string (required) - 'pending' | 'approved' | 'returned' (create: 'pending'; update: 'approved'|'returned')
+    //   - awardedBadgeTier: string | null (optional, null on create) - 'none'|'black'|'bronze'|'silver'|'gold'
+    //   - reviewNote: string (0..500 chars) | null (optional, null/empty on create)
+    //   - reviewedAt: string (0..40 chars) | null (optional, null/empty on create; non-empty when approved)
+    //   - reviewedBy: string (0..100 chars) | null (optional, null/empty on create; non-empty when approved)
     //
     // ===============================================================
 
@@ -440,6 +477,62 @@ service cloud.firestore {
              (ua == null || ua is timestamp || ua.matches('(?s)^.{0,64}$'));
     }
 
+    function isValidKataSubmission(data) {
+      let mr = data.get('memberRank', '');
+      let rn = data.get('reviewNote', '');
+      let ra = data.get('reviewedAt', '');
+      let rb = data.get('reviewedBy', '');
+      let kataBadges = {
+        'gekisai-1': 'k1', 'gekisai-2': 'k2', 'saifa': 'k3', 'seiyunchin': 'k4',
+        'shisochin': 'k5', 'sanseiru': 'k6', 'sepai': 'k7', 'kururunfa': 'k8',
+        'seisan': 'k9', 'suparinpei': 'k10', 'sanchin': 'k11', 'tensho': 'k12'
+      };
+      return data.keys().hasOnly([
+               'id', 'shareCode', 'memberId', 'memberName', 'memberRank',
+               'kataId', 'kataZhTitle', 'submittedAt',
+               'totalScore', 'technicalScore', 'athleticScore', 'wkfBandLabel',
+               'stancePassRate', 'maxSpeedMps', 'avgBalance',
+               'topFaultsJson', 'coachSummaryText', 'coachNotesJson',
+               'badgeId', 'currentBadgeTier', 'suggestedBadgeTier', 'potentialGainG',
+               'status', 'awardedBadgeTier', 'reviewNote', 'reviewedAt', 'reviewedBy'
+             ]) &&
+             data.id.matches('(?s)^.{1,64}$') &&
+             data.shareCode.matches('(?s)^.{1,32}$') &&
+             data.memberId.matches('(?s)^.{0,64}$') &&
+             data.memberName.matches('(?s)^.{1,100}$') &&
+             (mr == null || mr.matches('(?s)^.{0,40}$')) &&
+             data.kataId in kataBadges &&
+             kataBadges[data.kataId] == data.badgeId &&
+             data.kataZhTitle.matches('(?s)^.{1,40}$') &&
+             data.submittedAt.matches('^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T.{4,29}$') &&
+             // Note: under 2026 WKF rules, totalScore is confidence-weighted holistic (5.0-10.0)
+             // while technicalScore/athleticScore are unweighted 70/30 reference splits.
+             math.abs(data.totalScore - 7.5) <= 2.5 &&
+             math.abs(data.technicalScore - 3.5) <= 3.5 &&
+             math.abs(data.athleticScore - 1.5) <= 1.5 &&
+             data.wkfBandLabel.matches('(?s)^.{1,20}$') &&
+             data.stancePassRate is int && data.stancePassRate >= 0 && data.stancePassRate <= 100 &&
+             math.abs(data.maxSpeedMps - 20.0) <= 20.0 &&
+             data.avgBalance is int && data.avgBalance >= 0 && data.avgBalance <= 100 &&
+             data.topFaultsJson.matches('(?s)^.{0,600}$') &&
+             data.coachSummaryText is string && data.coachSummaryText.size() <= 1500 &&
+             data.coachNotesJson is string && data.coachNotesJson.size() <= 4000 &&
+             data.badgeId in [
+               'k1', 'k2', 'k3', 'k4', 'k5', 'k6',
+               'k7', 'k8', 'k9', 'k10', 'k11', 'k12'
+             ] &&
+             data.currentBadgeTier in ['none', 'black', 'bronze', 'silver', 'gold'] &&
+             data.suggestedBadgeTier in ['none', 'black', 'bronze', 'silver', 'gold'] &&
+             data.potentialGainG is int && data.potentialGainG >= 0 && data.potentialGainG <= 160 &&
+             data.status in ['pending', 'approved', 'returned'] &&
+             data.get('awardedBadgeTier', null) in [null, 'none', 'black', 'bronze', 'silver', 'gold'] &&
+             (rn == null || rn.matches('(?s)^.{0,500}$')) &&
+             (ra == null || ra.matches('(?s)^.{0,40}$')) &&
+             (rb == null || rb.matches('(?s)^.{0,100}$')) &&
+             (data.status != 'approved' ||
+              (ra is string && ra.trim().size() > 0 && rb is string && rb.trim().size() > 0));
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -530,6 +623,28 @@ service cloud.firestore {
                         request.resource.data.get('createdAt', null) == resource.data.createdAt) &&
                        isValidGradingExam(request.resource.data);
       allow delete: if true;
+    }
+
+    match /kataSubmissions/{submissionId} {
+      allow read: if true;
+      allow create: if 'id' in request.resource.data &&
+                       request.resource.data.id == submissionId &&
+                       request.resource.data.status == 'pending' &&
+                       request.resource.data.get('awardedBadgeTier', null) == null &&
+                       request.resource.data.get('reviewNote', null) in [null, ''] &&
+                       request.resource.data.get('reviewedAt', null) in [null, ''] &&
+                       request.resource.data.get('reviewedBy', null) in [null, ''] &&
+                       isValidKataSubmission(request.resource.data);
+      // TODO(Phase 2): Gate updates (coach approvals/returns) and deletes to
+      // isCoach() once Firebase Auth is integrated.
+      allow update: if isIdUnchanged(submissionId) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'status', 'awardedBadgeTier', 'reviewNote', 'reviewedAt', 'reviewedBy'
+                       ]) &&
+                       request.resource.data.status in ['approved', 'returned'] &&
+                       isValidKataSubmission(request.resource.data);
+      // Audit records: coaches mark status='returned' instead of deleting.
+      allow delete: if false;
     }
 
     // Default deny for all other collections and paths

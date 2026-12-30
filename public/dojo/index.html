@@ -761,6 +761,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                     <button type="button" onclick="switchTab('members')" id="nav-members" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-user-ninja mr-1"></i> 學員歷程</button>
                     <button type="button" onclick="switchTab('attendance')" id="nav-attendance" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-clipboard-user mr-1"></i> 考勤態度</button>
                     <button type="button" onclick="switchTab('grading')" id="nav-grading" class="nav-btn px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-award mr-1"></i> 升級審查</button>
+                    <button type="button" onclick="switchTab('katahw')" id="nav-katahw" class="nav-btn auth-only px-3 py-2 rounded-lg text-sm font-bold text-stone-300 hover:text-white transition"><i class="fa-solid fa-medal mr-1"></i> Kata功課</button>
                 </nav>
 
                 <!-- 登入與同步狀態 -->
@@ -786,6 +787,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
                 <button type="button" onclick="switchTab('members')" id="m-nav-members" class="flex-1 py-3 text-center text-stone-400">學員歷程</button>
                 <button type="button" onclick="switchTab('attendance')" id="m-nav-attendance" class="flex-1 py-3 text-center text-stone-400">考勤態度</button>
                 <button type="button" onclick="switchTab('grading')" id="m-nav-grading" class="flex-1 py-3 text-center text-stone-400">升級審查</button>
+                <button type="button" onclick="switchTab('katahw')" id="m-nav-katahw" class="auth-only flex-1 py-3 text-center text-stone-400">Kata功課</button>
             </div>
         </header>
 
@@ -1329,6 +1331,63 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
 
                         <!-- 考生評分卡列表 -->
                         <div id="examCandidatesContainer" class="space-y-4"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================= -->
+            <!-- 分頁 7: KataFlow 練型功課批核與升章連動 -->
+            <!-- ========================================================= -->
+            <section id="tab-katahw" class="tab-content hidden space-y-5">
+                <div class="guest-only max-w-xl mx-auto my-8 bg-white p-8 rounded-2xl shadow-md border border-stone-200 text-center space-y-4">
+                    <div class="w-14 h-14 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto text-xl border border-amber-200">
+                        <i class="fa-solid fa-medal"></i>
+                    </div>
+                    <h3 class="text-lg font-bold font-dojo-title text-stone-800">KataFlow 功課區受保護</h3>
+                    <p class="text-xs text-stone-500 leading-relaxed">請先登入學員或教練帳號，查閱套拳功課及升章批核進度。</p>
+                    <button type="button" onclick="openLoginModal()" class="bg-dojo-black hover:bg-stone-800 text-dojo-gold font-bold px-5 py-2.5 rounded-lg text-xs shadow">登入解鎖</button>
+                </div>
+
+                <div class="auth-only space-y-4">
+                    <div class="bg-white p-4 md:p-5 rounded-xl shadow-sm border border-stone-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-bold text-stone-800 flex items-center gap-2">
+                                <i class="fa-solid fa-medal text-dojo-gold"></i> KataFlow 練型功課與升章批核
+                            </h2>
+                            <p class="text-xs text-stone-500 mt-1">
+                                學員於 KataFlow 提交套拳評分與升章申請後，由師傅確認並一鍵頒授武道勳章（同步計算 +G 積分）。
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="openKataFlowForCurrentUser()" class="bg-dojo-black hover:bg-stone-800 text-dojo-gold text-xs font-bold px-3 py-2 rounded-lg shadow flex items-center gap-1.5">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i> 開啟 KataFlow
+                            </button>
+                            <button type="button" onclick="refreshKataHomeworkFromCloud()" class="bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold px-3 py-2 rounded-lg border border-stone-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-rotate"></i> 重新整理
+                            </button>
+                            <label class="coach-only cursor-pointer bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold px-3 py-2 rounded-lg border border-amber-200 flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-import"></i> 匯入功課包 (.json)
+                                <input type="file" accept="application/json,.json" class="hidden" onchange="importKataHomeworkJsonFile(event)">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="katahwStatusBanner" class="hidden rounded-xl border px-4 py-2.5 text-xs"></div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap gap-1.5" id="katahwFilterBar">
+                            <button type="button" data-hw-filter="pending" onclick="setKataHwFilter('pending')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-dojo-gold text-dojo-black shadow-sm">待批核</button>
+                            <button type="button" data-hw-filter="approved" onclick="setKataHwFilter('approved')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-stone-100 text-stone-600 hover:bg-stone-200">已批核</button>
+                            <button type="button" data-hw-filter="returned" onclick="setKataHwFilter('returned')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-stone-100 text-stone-600 hover:bg-stone-200">請再練</button>
+                            <button type="button" data-hw-filter="all" onclick="setKataHwFilter('all')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-stone-100 text-stone-600 hover:bg-stone-200">全部</button>
+                        </div>
+                        <span id="katahwSummaryCount" class="text-xs text-stone-500 font-medium">共 0 份</span>
+                    </div>
+
+                    <div id="katahwList" class="space-y-3">
+                        <div class="bg-white rounded-xl border border-stone-200 p-8 text-center text-xs text-stone-400">
+                            尚未載入功課紀錄，請按上方「重新整理」。
+                        </div>
                     </div>
                 </div>
             </section>
@@ -2580,10 +2639,10 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             var activeNav = document.getElementById('nav-' + name);
             if (activeNav) { activeNav.classList.add('bg-dojo-gold', 'text-dojo-black'); activeNav.classList.remove('text-stone-300'); }
 
-            ['eishinkancal', 'calendar', 'dojokun', 'meibo', 'members', 'attendance', 'grading'].forEach(t => {
+            ['eishinkancal', 'calendar', 'dojokun', 'meibo', 'members', 'attendance', 'grading', 'katahw'].forEach(t => {
                 var m = document.getElementById('m-nav-' + t);
                 if (m) {
-                    var authExtra = (t === 'eishinkancal') ? 'auth-only ' : '';
+                    var authExtra = (t === 'eishinkancal' || t === 'katahw') ? 'auth-only ' : '';
                     if (t === name) m.className = authExtra + "flex-1 py-3 text-center font-bold text-dojo-gold border-b-2 border-dojo-gold";
                     else m.className = authExtra + "flex-1 py-3 text-center text-stone-400";
                 }
@@ -2592,6 +2651,7 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             if (name === 'attendance') handleAttendanceDateChange();
             if (name === 'eishinkancal' && typeof eishinkanMonthCalEnsure === 'function') eishinkanMonthCalEnsure();
             if (name === 'grading' && typeof renderGradingTab === 'function') renderGradingTab();
+            if (name === 'katahw' && typeof refreshKataHomeworkFromCloud === 'function') refreshKataHomeworkFromCloud();
         };
 
         function getRankWeight(rank, title, role) {
@@ -5386,6 +5446,378 @@ body { font-family: 'Noto Sans TC', sans-serif; background-color: #f5f5f4; }
             }
         })();
 
+
+        // =========================================================
+        // KataFlow 練型功課批核與 12 套型徽章升階連動
+        // =========================================================
+        (function () {
+            var kataHwCache = [];
+            var kataHwFilter = 'pending';
+            var HW_STORAGE_KEY = 'OGKK_KATA_HOMEWORK_CACHE_V1';
+            var TIER_RANK = { none: 0, black: 1, bronze: 2, silver: 3, gold: 4 };
+
+            function hwEsc(s) {
+                return String(s == null ? '' : s)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function loadHwCache() {
+                try {
+                    var raw = localStorage.getItem(HW_STORAGE_KEY);
+                    var arr = raw ? JSON.parse(raw) : [];
+                    return Array.isArray(arr) ? arr : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function saveHwCache(list) {
+                try {
+                    localStorage.setItem(HW_STORAGE_KEY, JSON.stringify((list || []).slice(0, 80)));
+                } catch (e) {}
+            }
+
+            function setBanner(html, tone) {
+                var el = document.getElementById('katahwStatusBanner');
+                if (!el) return;
+                if (!html) {
+                    el.className = 'hidden';
+                    el.innerHTML = '';
+                    return;
+                }
+                var cls = tone === 'warn'
+                    ? 'rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-800'
+                    : tone === 'error'
+                        ? 'rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs text-red-700'
+                        : 'rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800';
+                el.className = cls;
+                el.innerHTML = html;
+            }
+
+            function safeJsonArray(raw) {
+                if (Array.isArray(raw)) return raw;
+                if (typeof raw !== 'string' || !raw) return [];
+                try {
+                    var p = JSON.parse(raw);
+                    return Array.isArray(p) ? p : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function normalizeHwDoc(d) {
+                return {
+                    id: d.id,
+                    shareCode: d.shareCode || d.id,
+                    memberId: d.memberId || '',
+                    memberName: d.memberName || '榮心館學員',
+                    memberRank: d.memberRank || '',
+                    kataId: d.kataId || 'gekisai-1',
+                    kataZhTitle: d.kataZhTitle || d.kataId || '',
+                    submittedAt: d.submittedAt || '',
+                    totalScore: Number(d.totalScore || 0),
+                    technicalScore: Number(d.technicalScore || 0),
+                    athleticScore: Number(d.athleticScore || 0),
+                    wkfBandLabel: d.wkfBandLabel || '訓練參考',
+                    stancePassRate: Math.round(Number(d.stancePassRate || 0)),
+                    maxSpeedMps: Number(d.maxSpeedMps || 0),
+                    avgBalance: Math.round(Number(d.avgBalance || 0)),
+                    topFaults: safeJsonArray(d.topFaults || d.topFaultsJson),
+                    coachSummaryText: d.coachSummaryText || '',
+                    coachNotes: safeJsonArray(d.coachNotes || d.coachNotesJson),
+                    badgeId: d.badgeId || 'k1',
+                    currentBadgeTier: d.currentBadgeTier || 'none',
+                    suggestedBadgeTier: d.suggestedBadgeTier || 'none',
+                    potentialGainG: Math.round(Number(d.potentialGainG || 0)),
+                    status: (d.status === 'approved' || d.status === 'returned') ? d.status : 'pending',
+                    awardedBadgeTier: d.awardedBadgeTier || '',
+                    reviewNote: d.reviewNote || '',
+                    reviewedAt: d.reviewedAt || '',
+                    reviewedBy: d.reviewedBy || '',
+                    _localOnly: Boolean(d._localOnly)
+                };
+            }
+
+            window.openKataFlowForCurrentUser = function () {
+                var url = 'https://kata-flow.ogkk-hk.org';
+                if (currentStudentId && currentStudentName) {
+                    var m = members.find(function (x) { return x.id === currentStudentId; });
+                    var qs = new URLSearchParams({
+                        memberId: currentStudentId,
+                        name: currentStudentName
+                    });
+                    if (m && m.rank) qs.set('rank', m.rank);
+                    url += '?' + qs.toString();
+                }
+                window.open(url, '_blank', 'noopener');
+            };
+
+            window.setKataHwFilter = function (nextFilter) {
+                kataHwFilter = nextFilter;
+                document.querySelectorAll('#katahwFilterBar button').forEach(function (btn) {
+                    var active = btn.getAttribute('data-hw-filter') === nextFilter;
+                    btn.className = active
+                        ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-dojo-gold text-dojo-black shadow-sm'
+                        : 'px-3 py-1.5 rounded-full text-xs font-bold bg-stone-100 text-stone-600 hover:bg-stone-200';
+                });
+                renderKataHomeworkTab();
+            };
+
+            window.refreshKataHomeworkFromCloud = function () {
+                if (kataHwCache.length === 0) kataHwCache = loadHwCache();
+                renderKataHomeworkTab();
+
+                if (!isCloudEnabled || !db) {
+                    setBanner('目前為離線模式，顯示本機暫存功課紀錄。', 'warn');
+                    return;
+                }
+
+                db.collection('kataSubmissions').limit(100).get().then(function (snap) {
+                    var byId = {};
+                    kataHwCache.forEach(function (item) {
+                        if (item._localOnly) byId[item.id] = item;
+                    });
+                    snap.forEach(function (doc) {
+                        var data = doc.data() || {};
+                        data.id = data.id || doc.id;
+                        byId[doc.id] = normalizeHwDoc(data);
+                    });
+                    kataHwCache = Object.keys(byId).map(function (k) { return byId[k]; })
+                        .sort(function (a, b) { return String(b.submittedAt).localeCompare(String(a.submittedAt)); });
+                    saveHwCache(kataHwCache);
+                    setBanner('', 'ok');
+                    renderKataHomeworkTab();
+                }).catch(function (err) {
+                    var msg = (err && err.code === 'permission-denied')
+                        ? '尚未部署 kataSubmissions 雲端規則（請先於 Firebase Console / CLI 部署 firestore.rules），目前仍可使用「匯入功課包 (.json)」批核升章。'
+                        : '暫未能讀取雲端功課庫，已保留本機紀錄。';
+                    setBanner('<i class="fa-solid fa-triangle-exclamation mr-1"></i>' + hwEsc(msg), 'warn');
+                    renderKataHomeworkTab();
+                });
+            };
+
+            window.importKataHomeworkJsonFile = function (event) {
+                var file = event && event.target && event.target.files && event.target.files[0];
+                if (!file) return;
+                var reader = new FileReader();
+                reader.onload = function () {
+                    try {
+                        var raw = JSON.parse(String(reader.result || '{}'));
+                        if (!raw || !raw.kataId || typeof raw.totalScore !== 'number') {
+                            alert('此檔案並非有效的 KataFlow 功課包 (.json)');
+                            return;
+                        }
+                        raw.id = raw.id || ('hw-imp-' + Date.now());
+                        raw._localOnly = true;
+                        var item = normalizeHwDoc(raw);
+                        kataHwCache = [item].concat(kataHwCache.filter(function (x) { return x.id !== item.id; }));
+                        saveHwCache(kataHwCache);
+                        setBanner('已匯入 ' + hwEsc(item.memberName) + '《' + hwEsc(item.kataZhTitle) + '》功課包，可即時批核升章！', 'ok');
+                        renderKataHomeworkTab();
+                    } catch (e) {
+                        alert('解析 JSON 功課包失敗，請確認檔案未損壞。');
+                    }
+                };
+                reader.readAsText(file);
+                event.target.value = '';
+            };
+
+            window.reviewKataHomework = function (hwId, action) {
+                if (userRole !== 'coach') {
+                    openLoginModal();
+                    return;
+                }
+                var sub = kataHwCache.find(function (x) { return x.id === hwId; });
+                if (!sub) return;
+
+                var noteEl = document.getElementById('hw-note-' + hwId);
+                var tierEl = document.getElementById('hw-tier-' + hwId);
+                var reviewNote = noteEl ? noteEl.value.trim().slice(0, 500) : '';
+                var chosenTier = tierEl ? tierEl.value : (sub.suggestedBadgeTier || 'none');
+                var reviewedAt = new Date().toISOString();
+                var reviewedBy = (currentStudentName || '榮心館教練').slice(0, 100);
+                var nextStatus = action === 'approve' ? 'approved' : 'returned';
+
+                sub.status = nextStatus;
+                sub.reviewNote = reviewNote;
+                sub.reviewedAt = reviewedAt;
+                sub.reviewedBy = reviewedBy;
+                if (action === 'approve') {
+                    sub.awardedBadgeTier = chosenTier;
+                }
+
+                // 1) Update kataSubmissions cloud doc if synced
+                if (isCloudEnabled && db && !sub._localOnly) {
+                    var patch = {
+                        status: nextStatus,
+                        reviewNote: reviewNote,
+                        reviewedAt: reviewedAt,
+                        reviewedBy: reviewedBy
+                    };
+                    if (action === 'approve') patch.awardedBadgeTier = chosenTier;
+                    db.collection('kataSubmissions').doc(sub.id).set(patch, { merge: true }).catch(function (e) {
+                        console.warn('kataSubmissions review update error:', e);
+                    });
+                }
+
+                // 2) Award/upgrade member badge in members collection if approved
+                if (action === 'approve' && chosenTier && chosenTier !== 'none') {
+                    var member = members.find(function (m) {
+                        return (sub.memberId && m.id === sub.memberId) || m.name === sub.memberName;
+                    });
+                    if (member) {
+                        if (!member.badges) member.badges = {};
+                        var oldTierKey = member.badges[sub.badgeId] || 'none';
+                        var oldRank = TIER_RANK[oldTierKey] || 0;
+                        var newRank = TIER_RANK[chosenTier] || 0;
+                        var catalogItem = masterAchievementsCatalog.find(function (a) { return a.id === sub.badgeId; });
+                        var newTierInfo = getTierInfo(chosenTier);
+                        var oldTierInfo = getTierInfo(oldTierKey);
+
+                        if (newRank > oldRank) {
+                            member.badges[sub.badgeId] = chosenTier;
+                            setLocalData('members', members);
+                            if (isCloudEnabled && db) {
+                                db.collection('members').doc(member.id).set({
+                                    badges: member.badges
+                                }, { merge: true }).catch(function (e) { console.warn(e); });
+                            }
+                            if (catalogItem && newTierInfo) {
+                                var gainG = catalogItem.basePoints * (newTierInfo.multiplier - oldTierInfo.multiplier);
+                                showXboxPopup(
+                                    member.name + ' · ' + catalogItem.name + ' ' + newTierInfo.name,
+                                    '+' + gainG + 'G',
+                                    newTierInfo.emoji,
+                                    newTierInfo.colorClass
+                                );
+                            }
+                            renderNafuda();
+                            renderMembersList();
+                        } else {
+                            setBanner('已記錄批核：' + hwEsc(member.name) + ' 原本已持有相同或更高徽章。', 'ok');
+                        }
+                    } else {
+                        setBanner('已批核功課，但名冊未找到對應學員（請先於學員歷程手動綁定）。', 'warn');
+                    }
+                } else if (action === 'return') {
+                    setBanner('已退回 ' + hwEsc(sub.memberName) + '《' + hwEsc(sub.kataZhTitle) + '》並附上師傅評語。', 'ok');
+                }
+
+                saveHwCache(kataHwCache);
+                renderKataHomeworkTab();
+            };
+
+            function renderKataHomeworkTab() {
+                var listEl = document.getElementById('katahwList');
+                var countEl = document.getElementById('katahwSummaryCount');
+                if (!listEl) return;
+
+                var isCoach = (userRole === 'coach');
+                var visible = kataHwCache.filter(function (item) {
+                    if (!isCoach && currentStudentId && item.memberId && item.memberId !== currentStudentId) {
+                        return false;
+                    }
+                    if (!isCoach && currentStudentName && !item.memberId && item.memberName !== currentStudentName) {
+                        return false;
+                    }
+                    if (kataHwFilter !== 'all' && item.status !== kataHwFilter) return false;
+                    return true;
+                });
+
+                if (countEl) countEl.innerText = '共 ' + visible.length + ' 份';
+
+                if (visible.length === 0) {
+                    listEl.innerHTML = '<div class="bg-white rounded-xl border border-stone-200 p-8 text-center text-xs text-stone-400">目前此分類暫無 KataFlow 功課紀錄。</div>';
+                    return;
+                }
+
+                listEl.innerHTML = visible.map(function (sub) {
+                    var curTier = getTierInfo(sub.currentBadgeTier);
+                    var sugTier = getTierInfo(sub.suggestedBadgeTier);
+                    var awdTier = sub.awardedBadgeTier ? getTierInfo(sub.awardedBadgeTier) : null;
+                    var dateLabel = '';
+                    try {
+                        dateLabel = sub.submittedAt
+                            ? new Date(sub.submittedAt).toLocaleString('zh-HK', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                            : '';
+                    } catch (e) {}
+
+                    var statusBadge = sub.status === 'approved'
+                        ? '<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">✅ 已批核' + (awdTier ? ' ' + hwEsc(awdTier.emoji) : '') + '</span>'
+                        : sub.status === 'returned'
+                            ? '<span class="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-0.5 rounded-full">↩️ 請再練</span>'
+                            : '<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">⏳ 待批核</span>';
+
+                    var faultsHtml = sub.topFaults && sub.topFaults.length > 0
+                        ? '<div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">待改重點：' + sub.topFaults.map(hwEsc).join('、') + '</div>'
+                        : '';
+
+                    var notesHtml = sub.coachNotes && sub.coachNotes.length > 0
+                        ? '<div class="text-[11px] text-stone-600 bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5 space-y-0.5">' +
+                            '<div class="font-bold text-stone-700">📌 時間點評語（' + sub.coachNotes.length + ' 條）</div>' +
+                            sub.coachNotes.slice(0, 5).map(function (n) {
+                                return '<div>' + Number(n.timestampSec || 0).toFixed(1) + 's [' + hwEsc(n.tag || '') + '] ' + hwEsc(n.comment || '') + '</div>';
+                            }).join('') +
+                          '</div>'
+                        : '';
+
+                    var coachControls = isCoach
+                        ? '<div class="pt-2 border-t border-stone-200 flex flex-col sm:flex-row gap-2 sm:items-center">' +
+                            '<select id="hw-tier-' + hwEsc(sub.id) + '" class="text-xs border border-stone-300 rounded-lg px-2 py-1.5 bg-white font-bold">' +
+                              TIERS.map(function (t) {
+                                  var sel = (sub.awardedBadgeTier || sub.suggestedBadgeTier || 'none') === t.key ? ' selected' : '';
+                                  return '<option value="' + t.key + '"' + sel + '>' + t.emoji + ' ' + t.name + '</option>';
+                              }).join('') +
+                            '</select>' +
+                            '<input id="hw-note-' + hwEsc(sub.id) + '" type="text" value="' + hwEsc(sub.reviewNote || '') + '" placeholder="師傅評語（例：馬步紮實，准升銅章！）" class="flex-1 text-xs border border-stone-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-dojo-gold">' +
+                            '<div class="flex gap-1.5 shrink-0">' +
+                              '<button type="button" onclick="reviewKataHomework(\'' + hwEsc(sub.id) + '\', \'approve\')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm">✅ 批核升章</button>' +
+                              '<button type="button" onclick="reviewKataHomework(\'' + hwEsc(sub.id) + '\', \'return\')" class="bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-bold px-2.5 py-1.5 rounded-lg">請再練</button>' +
+                            '</div>' +
+                          '</div>'
+                        : (sub.reviewNote
+                            ? '<div class="bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-xs text-emerald-900"><strong>師傅評語：</strong>' + hwEsc(sub.reviewNote) + (sub.reviewedBy ? '（' + hwEsc(sub.reviewedBy) + '）' : '') + '</div>'
+                            : '');
+
+                    return '<div class="bg-white rounded-xl border border-stone-200 shadow-sm p-4 space-y-2.5">' +
+                        '<div class="flex flex-wrap items-start justify-between gap-2">' +
+                          '<div>' +
+                            '<div class="flex flex-wrap items-center gap-1.5">' +
+                              '<span class="font-bold text-stone-800 text-sm">' + hwEsc(sub.memberName) + '</span>' +
+                              (sub.memberRank ? '<span class="text-[10px] bg-stone-100 text-stone-600 px-1.5 py-0.5 rounded font-bold">' + hwEsc(sub.memberRank) + '</span>' : '') +
+                              '<span class="text-sm font-bold text-dojo-black">《' + hwEsc(sub.kataZhTitle) + '》</span>' +
+                              '<span class="font-mono text-[10px] text-stone-400">' + hwEsc(sub.shareCode) + '</span>' +
+                              statusBadge +
+                              (sub._localOnly ? '<span class="text-[10px] bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded">JSON匯入</span>' : '') +
+                            '</div>' +
+                            '<div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-stone-500">' +
+                              '<span>' + hwEsc(dateLabel) + '</span>' +
+                              '<span>· 馬步合格 <strong class="text-stone-700">' + sub.stancePassRate + '%</strong></span>' +
+                              '<span>· 速度 <strong class="text-stone-700">' + sub.maxSpeedMps.toFixed(1) + ' m/s</strong></span>' +
+                              '<span>· 重心 <strong class="text-stone-700">' + sub.avgBalance + '%</strong></span>' +
+                            '</div>' +
+                          '</div>' +
+                          '<div class="text-right">' +
+                            '<div class="font-mono text-xl font-black text-dojo-black">' + sub.totalScore.toFixed(1) + ' <span class="text-xs font-normal text-stone-400">/10</span></div>' +
+                            '<div class="text-[11px] font-bold text-amber-800">' +
+                              hwEsc(sub.badgeId.toUpperCase()) + '：' + hwEsc(curTier.emoji) + ' → ' + hwEsc(sugTier.emoji) +
+                              (sub.potentialGainG > 0 ? ' <span class="text-emerald-700">(+' + sub.potentialGainG + 'G)</span>' : '') +
+                            '</div>' +
+                          '</div>' +
+                        '</div>' +
+                        (sub.coachSummaryText ? '<p class="text-xs text-stone-600 leading-relaxed">' + hwEsc(sub.coachSummaryText) + '</p>' : '') +
+                        faultsHtml +
+                        notesHtml +
+                        coachControls +
+                      '</div>';
+                }).join('');
+            }
+            window.renderKataHomeworkTab = renderKataHomeworkTab;
+        })();
 
                 // 啟動雙軌持久化同步
         initSync();
