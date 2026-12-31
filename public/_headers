@@ -1,4 +1,4 @@
-/.well-known/*
+/.well-known/assetlinks.json
   Access-Control-Allow-Origin: *
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=3600
